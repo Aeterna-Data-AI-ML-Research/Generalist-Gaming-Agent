@@ -362,6 +362,11 @@ def main() -> None:
         if len(hits) != 1 or "".join(hits[0]["source"]).count(old) != 1:
             sys.exit(f"--patch {old!r}: found in {len(hits)} code cells, need exactly one occurrence")
         hits[0]["source"] = "".join(hits[0]["source"]).replace(old, new).splitlines(keepends=True)
+    all_code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+    if "FULL_COMMIT = False" in all_code:
+        # found the hard way: such a base starts its model server only in a competition rerun, so an
+        # ordinary run waits MODEL_WAIT_S and then scores nothing with the model agent
+        sys.exit("this base has FULL_COMMIT = False: add --patch 'FULL_COMMIT = False=>FULL_COMMIT = True'")
     serve = [i for i, c in enumerate(cells)
              if c["cell_type"] == "code" and "GGAInferenceServer().run()" in "".join(c["source"])]
     if len(serve) != 1 or serve[0] != len(cells) - 1:

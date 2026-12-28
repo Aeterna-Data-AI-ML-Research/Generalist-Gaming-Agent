@@ -45,8 +45,10 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 | Run | What | Started (UTC) | State | Result |
 |---|---|---|---|---|
 | `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | finished 21:09; submitted 21:12 (ref 60630409) | F5 to F8 |
-| `gga-research-a` | Arm A | 21:13 | running | |
-| `gga-research-b` | Arm B | | waiting for a GPU slot (the account allows 2 at once) | |
+| `gga-research-a` v1 | Arm A | 21:13 | finished 23:24 | F9 to F11 |
+| `gga-research-b` v1 | Arm B | about 23:00 | finished 23:21 with no scores: this base starts its model server only in a competition rerun (`FULL_COMMIT = False`), which I had not checked. 20 GPU-minutes lost; the builder now refuses such a base unless patched. | |
+| `gga-research-b` v2 | Arm B, with the model server switched on | 23:27 | running | |
+| local, `runs/night1/random_s*` | Random-input agent, 3 passes | 23:35 | running | |
 | `gga-local-scoring` v1 | Reader self-test and the starter policy, CPU | 19:34 | finished 20:42 | F1, F2 |
 | local, `runs/night1` | Solvers on Cavebots x3 and Asteroid Capitalist x2, recorded | 20:13 | finished 21:04 | F3, F4 |
 
@@ -79,3 +81,27 @@ Read from the base notebook's agent cell; line numbers are within that cell. The
 - **After a death the coach-written controller stays paused** until a later coach reply renews it.
 
 Candidate C, to be decided after watching run A: fire the scripted probes on any screen that has been unchanged for a few seconds, whatever the coach's note says. It is one condition in one line, and the recordings will say whether the game-over screens are in fact unchanged.
+
+**F9. Baseline and noise of the public model agent (run A, three passes; with the one pass from the submission run in brackets).**
+
+| Game | Pass 1 | Pass 2 | Pass 3 | (submission run) | Range |
+|---|---|---|---|---|---|
+| Off Line | 0.060 | 0.113 | 0.060 | (0.064) | 0.060 to 0.113 |
+| Blarglike | 0.001 | 0.002 | 0.001 | (0.001) | 0.001 to 0.002 |
+| Cavebots | 0.500 | 0.893 | 0.680 | (0.295) | 0.295 to 0.893 |
+| Asteroid Capitalist | 0.219 | 0.226 | 0.196 | (0.193) | 0.193 to 0.226 |
+| Mean of the four | 0.195 | 0.308 | 0.234 | (0.138) | sd 0.058 over run A's passes; 0.071 over all four |
+
+The mean over the four games moves by 0.06 to 0.07 between identical passes, almost all of it from Cavebots. By the rule fixed above, a candidate tested with three passes has to move the four-game mean by more than about 0.12 to be called different. That is close to the baseline itself (0.22 over the four passes).
+
+**F10. Cavebots is not a usable instrument for the model agent.** Its score is survival time, the identical agent ranged from 177 s to 536 s, and doing nothing at all survives 90 s. Asteroid Capitalist (range 0.03) and Off Line (range 0.05) are tight enough to show a real change; Blarglike is at the floor. Comparisons from here on report those games separately and do not lean on the four-game mean.
+
+**F11. What the recordings show (pass 1 of run A): the agent is not stuck, it is unskilled.** This corrects the reading in F7.
+
+- **Asteroid Capitalist:** it plays attempt after attempt, each ending at about 700 to 1,300 dollars within 60 to 90 s. The score is the best of roughly seven similar attempts. It restarts from the "PLAY" screen within seconds.
+- **Off Line:** many short attempts scoring 1 to 47. It drifts off the line and its health drains. The scripted solver holds the line for 10 minutes (3,449).
+- **Blarglike:** ten minutes wandering the first room. It never reaches the stairs, so the floor stays 1 and the score stays 2.
+- **Cavebots:** it builds a little, survives five minutes, loses, restarts, and spends a while in the Credits screen.
+- Time on game-over screens was 8 to 28% of a game. Halving it would add one or two attempts of the same quality, which cannot move the best-of-attempts score by much.
+
+**Decision on candidate C (faster restart probes): dropped without a GPU run.** The recordings do not support the premise that restart delay is where the score is lost, and the expected effect is far below what F9 says we can detect. What limits the score is skill within an attempt: holding a line, finding an exit, surviving a wave.
