@@ -44,11 +44,11 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 
 | Run | What | Started (UTC) | State | Result |
 |---|---|---|---|---|
-| `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | running | |
-| `gga-research-a` | Arm A | | not started | |
-| `gga-research-b` | Arm B | | not started | |
+| `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | finished 21:09; submitted 21:12 (ref 60630409) | F5 to F8 |
+| `gga-research-a` | Arm A | 21:13 | running | |
+| `gga-research-b` | Arm B | | waiting for a GPU slot (the account allows 2 at once) | |
 | `gga-local-scoring` v1 | Reader self-test and the starter policy, CPU | 19:34 | finished 20:42 | F1, F2 |
-| local, `runs/night1` | Solvers on Cavebots x3 and Asteroid Capitalist x2, recorded | 20:13 | running | |
+| local, `runs/night1` | Solvers on Cavebots x3 and Asteroid Capitalist x2, recorded | 20:13 | finished 21:04 | F3, F4 |
 
 ### Findings
 
@@ -58,4 +58,12 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 
 **F3. The public Cavebots solver loses at 7 minutes 8 seconds, every time, on the laptop.** Four 10-minute runs out of four read 428 s (score 0.713). The recording of one shows the game's own Defeat screen with "Game duration 00:07:08", which is 428 s: the solver's sealed pocket is breached, it clicks OK and starts a new battle that cannot beat the first. This also confirms the picture-timed Cavebots reader at a real defeat, to the second. One 8-minute run with a slower game (speed 0.965, one very late reply) was still alive at 474 s, so the outcome depends on timing and may differ on Kaggle.
 
-**F4. The public Asteroid Capitalist solver reached 1.0 in a clean run** (7,580 dollars against a reference of 5,760; 1 late reply). The earlier 0.73 run (4,200 dollars) had 156 late replies while other work ran on the laptop. One run each way: late replies are the likely cause, not a proven one. A second recorded run is still playing.
+**F4. The public Asteroid Capitalist solver reached 1.0 in a clean run** (7,580 dollars against a reference of 5,760; 1 late reply). The earlier 0.73 run (4,200 dollars) had 156 late replies while other work ran on the laptop. A second clean run gave 7,570 dollars (1.0), so two clean runs agree; late replies remain the likely cause of the low run, not a proven one.
+
+**F5. On Kaggle's GPU machine the scripted solvers score 1.000, 1.000, 0.992 and 1.000** (`gga-submission` v3, one run each, no late replies, 48 CPUs). Cavebots survived the full 10 minutes there (595 s), unlike the laptop (F3): that solver's outcome depends on the machine. For the public leaderboard these four games are worth 4 x 1.0 / 16 = 0.25 of the roughly 0.36 the public stack scores.
+
+**F6. The public model agent scores 0.14 on the same four games** (one run): Off Line 0.064, Blarglike 0.001, Cavebots 0.295, Asteroid Capitalist 0.193. This is the first measurement of the general agent on real competition games with known scores. The public leaderboard implies about (0.36 x 16 - 4) / 12 = 0.15 on its other twelve games, so the sample games look like a fair proxy for how the model agent does on games it has no script for. One run; the noise is what runs A and B measure.
+
+**F7. In every game the model agent's score stops rising within the first three minutes.** Best value by minute: Off Line 45 by minute 1, 50 by minute 4, then flat; Blarglike 1, then 2 at minute 4; Cavebots defeated at 177 s; Asteroid Capitalist 1,110 dollars by minute 3, then flat for seven minutes. It spent 63 to 131 s of each game on a game-over screen. So the missing score is not slow accumulation: the agent stalls, dies and fails to recover. The recordings from run A will show how.
+
+**F8. The model agent replies late on a quarter to half of the decision points** (470 to 959 late replies per game, 1,077 to 2,448 decisions made out of 3,000; median decision time 0.04 to 0.46 s). The model server was ready 5 minutes after notebook start, well inside the 15-minute startup limit.

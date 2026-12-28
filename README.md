@@ -2,7 +2,7 @@
 
 Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent): one offline agent plays 32 unfamiliar real-time browser games for 10 minutes each, from pixels, and is scored against human references.
 
-**Status (2026-12-28): early.** Nothing from this repository has been submitted to the competition. What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook, unchanged.
+**Status (2026-12-28): early.** One submission has been made: the unchanged public stack, to establish a baseline (score pending). What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook, unchanged.
 
 ## What is here
 
@@ -13,7 +13,7 @@ Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming
 | [`agents/`](agents/) | A probe agent for timing and determinism experiments, and a tracer that records what the agent saw and did | Working |
 | [`tools/make_viewer.py`](tools/make_viewer.py) and friends | A frame-by-frame viewer for traces, a latency table, trace comparison | Working |
 | [`notebooks/gga_local_scoring/`](notebooks/gga_local_scoring/) | Kaggle notebook: scores any agent on the sample games. Cannot be submitted. | Run on Kaggle: the reader self-test matched all four stored values |
-| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Built; the added cells tested locally; first Kaggle GPU run in progress |
+| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Run on Kaggle (RTX Pro 6000) and submitted once on 2026-12-28; score pending |
 | [`third_party/`](third_party/README.md) | Other participants' scripted solvers for the sample games, unchanged, for measurement | See credits |
 | [`docs/`](docs/) | The plan, measured facts about the harness, the rules checklist, a survey of public notebooks, and the [research log](docs/RESEARCH_LOG.md) | Current as of the date above |
 
@@ -29,6 +29,16 @@ All local, on the competition's public harness (v0.1.3-266, agent API 1.3), on a
 - **The Cavebots solver loses at 7 minutes 8 seconds in every 10-minute run here** (4 of 4). The recording shows the game's own Defeat screen with "Game duration 00:07:08". Its notebook says "at or near 1.0". One slower 8-minute run survived past that point, so the outcome depends on timing and may differ on Kaggle.
 - **The Asteroid Capitalist solver is sensitive to late replies**: 1.00 with 1 late reply, 0.73 with 156 (other work was running on the laptop). One run each way, so this is the likely cause, not a proven one.
 - These four games are 4 of the 16 on the public leaderboard, so each tenth of a point on one of them is worth about 0.006 there. They are not on the private leaderboard.
+
+On Kaggle's RTX Pro 6000 machine, in the submission notebook's own scoring section (one run each, 10 minutes a game):
+
+| Agent | Off Line | Blarglike | Cavebots | Asteroid Capitalist | Mean |
+|---|---|---|---|---|---|
+| The public scripted solvers | 1.00 | 1.00 | 0.99 | 1.00 | 1.00 |
+| The public model agent (Qwen3.8-Flash-Next), solvers bypassed | 0.06 | 0.00 | 0.30 | 0.19 | 0.14 |
+
+- **The model agent's score stops rising within the first three minutes of every game.** It stalls or dies and does not recover; the missing score is not slow accumulation.
+- The private leaderboard has none of the scripted games, so the second row is the one that matters. See the [research log](docs/RESEARCH_LOG.md).
 
 Things we measured about the harness that change how an agent should be built ([docs/HARNESS_FACTS.md](docs/HARNESS_FACTS.md)):
 
