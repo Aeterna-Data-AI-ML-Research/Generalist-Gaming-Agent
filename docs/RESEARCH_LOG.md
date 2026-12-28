@@ -67,3 +67,15 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 **F7. In every game the model agent's score stops rising within the first three minutes.** Best value by minute: Off Line 45 by minute 1, 50 by minute 4, then flat; Blarglike 1, then 2 at minute 4; Cavebots defeated at 177 s; Asteroid Capitalist 1,110 dollars by minute 3, then flat for seven minutes. It spent 63 to 131 s of each game on a game-over screen. So the missing score is not slow accumulation: the agent stalls, dies and fails to recover. The recordings from run A will show how.
 
 **F8. The model agent replies late on a quarter to half of the decision points** (470 to 959 late replies per game, 1,077 to 2,448 decisions made out of 3,000; median decision time 0.04 to 0.46 s). The model server was ready 5 minutes after notebook start, well inside the 15-minute startup limit.
+
+### Code reading: what the base model agent does about dying (not a measurement)
+
+Read from the base notebook's agent cell; line numbers are within that cell. These explain what to look for in run A's recordings. None is yet tied to a recording.
+
+- **No game-over detector and no restart routine.** Getting out of a game-over screen is left to the 56-token actor's prompt, to ten scripted probes (`UNSTICK`), or to the start step if the screen matches the very first frame.
+- **The scripted probes rarely fire.** They need 6 consecutive unchanged replies and the coach's last note to name a menu by a fixed word list; without that, 60 unchanged replies and then only every eighth (line 1738). Any animation on the game-over screen resets the unchanged counter to zero.
+- **A scene change asks the coach for a new plan only if it happens at least 6 s after the last request** and is checked on that one step (line 1682). Otherwise the next coach call can be 15 s away.
+- **The score is never parsed or tracked.** The coach writes a free-text score note; nothing compares attempts or keeps what worked on the best one.
+- **After a death the coach-written controller stays paused** until a later coach reply renews it.
+
+Candidate C, to be decided after watching run A: fire the scripted probes on any screen that has been unchanged for a few seconds, whatever the coach's note says. It is one condition in one line, and the recordings will say whether the game-over screens are in fact unchanged.
