@@ -1,0 +1,28 @@
+[project]
+name = "generalist-gaming-agent"
+version = "0.1.0"
+description = "Tools, score readers and notebooks for the Kaggle Generalist Gaming Agent competition"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "playwright==1.60.0",   # the version in the competition's offline kit
+    "pillow",
+    "numpy",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["harness: needs the competition dataset (set GGA_ROOT)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["data", "runs", "third_party", "notebooks", "._*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B"]
+ignore = ["E501", "E402", "E702", "B905"]

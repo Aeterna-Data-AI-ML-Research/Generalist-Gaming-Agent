@@ -1,0 +1,28 @@
+Generalist Gaming Agent tools
+Copyright 2026 Aeterna Data AI/ML Research and contributors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository includes work by other participants of the Kaggle
+"Generalist Gaming Agent" competition, taken from notebooks their authors
+published on Kaggle under the Apache License, Version 2.0:
+
+  third_party/huikang_solvers/
+      Scripted solvers for the four public sample games, by Tong Hui Kang
+      (huikang), from "GGA Public Solver"
+      https://www.kaggle.com/code/huikang/gga-public-solver
+      as carried in "GGA Agent 0.429+" by ozertuu
+      https://www.kaggle.com/code/ozertuu/gga-agent-0-429
+      Unchanged.
+
+  notebooks/gga_submission/gga-submission.ipynb
+      The cells between "Base notebook" and "Our scoring section", and the
+      serve cell, are "GGA Agent 0.429+" by ozertuu, unchanged. That notebook
+      is itself built from the work of the participants listed in CREDITS.md.
+      The remaining cells are ours.
+
+The complete list of people and sources, with what each contributed, is in
+CREDITS.md.
+
+The competition's harness and game bundles (the Competition Data) are not
+included in this repository.

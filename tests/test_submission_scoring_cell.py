@@ -1,0 +1,91 @@
+"""The submission notebook's scoring cell, run for real with the scripted solvers standing in for the agent.
+
+Needs the competition dataset and a browser; takes about half a minute. Skipped in CI.
+"""
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+NOTEBOOK = REPO / "notebooks" / "gga_submission" / "gga-submission.ipynb"
+KAGGLE_ROOT = "/kaggle/working/gga_local"
+
+
+def _code_cells():
+    return ["".join(c["source"]) for c in json.loads(NOTEBOOK.read_text())["cells"] if c["cell_type"] == "code"]
+
+
+def test_added_cells_do_nothing_in_a_competition_rerun():
+    """Every cell we add is a file write, a makedirs, or guarded by RERUN / SCORE_ROWS."""
+    cells = _code_cells()
+    first = next(i for i, s in enumerate(cells) if s.startswith("import os\nfor _sub in"))
+    serve = next(i for i, s in enumerate(cells) if "GGAInferenceServer().run()" in s)
+    assert first < serve == len(cells) - 1
+    for source in cells[first + 1:serve]:
+        assert (source.startswith(f"%%writefile {KAGGLE_ROOT}/")
+                or "if RERUN or not LOCAL_SCORE:" in source
+                or source.startswith("if SCORE_ROWS:")), source[:80]
+    switches, hardware = cells[0], cells[1]
+    assert "LOCAL_SCORE" in switches and "import" not in switches
+    assert 'if os.getenv("KAGGLE_IS_COMPETITION_RERUN"' in hardware and hardware.count("\nif ") == 1
+
+
+@pytest.mark.harness
+def test_scoring_cell_plays_and_scores(tmp_path, harness_root, monkeypatch, capsys):
+    if not NOTEBOOK.exists():
+        pytest.skip("not built")
+    cells = _code_cells()
+    root = tmp_path / "gga_local"
+    for source in cells:                                   # unpack our files as the notebook would
+        if source.startswith(f"%%writefile {KAGGLE_ROOT}/"):
+            head, body = source.split("\n", 1)
+            target = root / head.split(f"{KAGGLE_ROOT}/", 1)[1].strip()
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(body + "\n")
+    scoring = next(s for s in cells if "if RERUN or not LOCAL_SCORE:" in s).replace(KAGGLE_ROOT, str(root))
+
+    monkeypatch.setenv("GGA_ROOT", str(harness_root))
+    if sys.platform == "darwin":
+        monkeypatch.setenv("GGA_HEADLESS", "1")
+    monkeypatch.syspath_prepend(str(REPO / "third_party" / "huikang_solvers"))
+    monkeypatch.syspath_prepend(str(harness_root))
+    from solvers.dispatch import Agent as Dispatch
+
+    class Manager:                                         # a model server that never comes up
+        state = "starting"
+
+        def wait_until(self, deadline_s):
+            return False
+
+    class Chromium:
+        def wait(self):
+            return 0
+
+    class Agent(Dispatch):
+        def __init__(self):
+            super().__init__(fallback=object())
+
+    before = os.getcwd()
+    env = {"RERUN": False, "LOCAL_SCORE": True, "SCORE_GAMES": ["off_line"], "SCORE_MINUTES": 0.3,
+           "SCORE_AGENTS": ["router", "model", "typo"], "MODEL_WAIT_S": 0, "MANAGER": Manager(),
+           "chromium": Chromium(), "Agent": Agent, "NOTEBOOK_START_TIME": time.time(), "WORKING_DIR": tmp_path,
+           "os": os, "time": time, "json": json, "Path": Path}
+    exec(compile(scoring, "scoring-cell", "exec"), env)
+
+    assert os.getcwd() == before
+    rows = env["SCORE_ROWS"]
+    assert [(r["agent_kind"], r["game"]) for r in rows] == [("router", "off_line")]
+    assert rows[0].get("error") is None
+    assert rows[0]["score"] and rows[0]["score"] > 0.02          # the solver stays on the line for 18 s
+    assert rows[0]["decision_s"]["max"] < 5
+    assert json.loads((tmp_path / "local_scores.json").read_text())[0]["game"] == "off_line"
+    out = capsys.readouterr().out
+    assert "model scoring skipped" in out and "unknown entry in SCORE_AGENTS: 'typo'" in out
+
+    skipped = {**env, "RERUN": True, "SCORE_ROWS": None}
+    exec(compile(scoring, "scoring-cell", "exec"), skipped)      # a competition rerun: nothing is played
+    assert skipped["SCORE_ROWS"] == []

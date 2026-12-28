@@ -1,0 +1,31 @@
+# Credits
+
+Generated from `tools/credits.json` by `tools/build_submission_notebook.py`. Edit the JSON, not this file.
+
+This project builds on work that other participants of the Kaggle [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent) competition published. Public Kaggle notebooks are released by their authors under the Apache License 2.0. The list follows the credits the base notebook itself gives, checked against its cells on 2026-12-28. If a credit is missing or wrong, please open an issue.
+
+| Who | What we use | Source | Where |
+|---|---|---|---|
+| ozertuu (Ertuğrul Özer) | The base notebook, copied unchanged: the assembled agent, its 8-thread weight precache and 1024 px actor warm-up. Also the prebuilt SGLang server cache the notebook attaches for a faster start. | [GGA Agent 0.429+](https://www.kaggle.com/code/ozertuu/gga-agent-0-429), [GGA 0.414+ SGLang Cache Builder](https://www.kaggle.com/code/ozertuu/gga-0-414-sglang-cache-builder) | submission notebook |
+| kindasomethin (Pratham Jain) | The agent's backbone, "Turn Mode v2": a stateful 64k-context thinking coach, a fast one-image actor, a 5 Hz closed-loop Python controller written by the coach, and turn mode. | [GGA 0.399 | Thinking Coach, Fast Actor, Turn Mode](https://www.kaggle.com/code/kindasomethin/gga-0-399-thinking-coach-fast-actor-turn-mode) | submission notebook |
+| nihilisticneuralnet (parthenos) | The QwenFN planner/actor agent and the cells that set it up, serve it and submit (Version 4). Cells 6, 8, 10, 13 and the serve cell of the base carry this source comment. | [GGA: QwenFN agent](https://www.kaggle.com/code/nihilisticneuralnet/gga-qwenfn-agent?scriptVersionId=373376666) | submission notebook |
+| dfranzen | The Qwen3.8-Flash-Next serving stack from the ARC-AGI-3 milestone-2 solution (install, CUDA and launch code), the Pennyroyal SGLang fork wheelhouse, and the uploads of the quantized model and the MTP drafter. | Dataset `dfranzen/pennyroyal-v253`; models `dfranzen/intel-qwen3.8-flash-next-w4a16-autoround`, `dfranzen/albucino-qwen3-8-flash-next-drafter` | submission notebook |
+| Tufa Labs | The Duck harness, which dfranzen's serving stack is built on. | As credited by the base notebook | submission notebook |
+| huikang (Tong Hui Kang) | The scripted pixel solvers for the four sample games and their dispatcher, copied unchanged. | [GGA Public Solver](https://www.kaggle.com/code/huikang/gga-public-solver) | submission notebook, this repository |
+| lightningv08 (Vladislav Lavrentev) | The background coach (the planner runs on its own thread while the actor keeps acting); `ctl_trial()`, `s.lead()` and the controller resend fix. | [0.294 | Qwen3.8-Flash-Next 125B + Background Coach](https://www.kaggle.com/code/lightningv08/0-294-qwen3-8-flash-next-125b-background-coach) | submission notebook |
+| kozykappa (Kydyrbek Kozykorpesh) | The "v2 stack": game-area crop, the 1.5 s program commit window, the input-attribution fix, `ACT_SECONDS=0.25`; later `TURN_SETTLE_S` and the turn/grid HUD routing (`_TB_TIP`). | [LB 0.327 Generalist Gaming Agent](https://www.kaggle.com/code/kozykappa/lb-0-327-generalist-gaming-agent) | submission notebook |
+| alexchilton | Credited by the base by handle. The start step (it clicks through title screens in code), the two-tier agent modules (`o1_*.py`) and the "what we measured" table appear to come from this author's notebook; the base does not name the author of that text, and the attribution to this notebook is made by goodpjw2008. | [GGA 0.350 Start Step + Qwen + Coach: Measured](https://www.kaggle.com/code/alexchilton/gga-0-350-start-step-qwen-coach-measured) | submission notebook |
+| areebbb | The `coach_reply_can_act` guard against acting on a stale coach reply. | [Profile](https://www.kaggle.com/code/areebbb/) (the base links no specific notebook) | submission notebook |
+| evgendvorkin | The bounded `ctl_view`. | [Profile](https://www.kaggle.com/code/evgendvorkin/) (the base links no specific notebook) | submission notebook |
+| dennis6886 | `ctl_motion_mask()`. | [Profile](https://www.kaggle.com/code/dennis6886/) (the base links no specific notebook) | submission notebook |
+| dosjannazirbayev | `_GRID_CACHE`, the `Point` / `Blob` helpers and helper `def`s in controllers, the `scroll` / `clear` schema. | [Profile](https://www.kaggle.com/code/dosjannazirbayev/) (the base links no specific notebook) | submission notebook |
+| b05204047elias | Credited by the base by handle, without saying for what. | As credited by the base notebook | submission notebook |
+| Zhao et al. (AutoPILOT, 2026); the ARC-AGI-3 milestone-2 solution; Gemini-Plays-Pokemon; GameVerse | Ideas the base's agent cell cites in its comments: coach-written controllers, the no-op repeat guard, the critic and failure reflection. | Comments in the base's agent cell | submission notebook |
+| goodpjw2008 | No code. Their 68-submission study of 19 versions of this stack (mean 0.362, standard deviation 0.019) is why this notebook adds measurement instead of more untested changes. | [GGA | Many Versions, No Clear Gain](https://www.kaggle.com/code/goodpjw2008/gga-many-versions-no-clear-gain) | submission notebook, this repository |
+| The Qwen team; Intel (AutoRound quantization); the SGLang project | The model, its 4-bit quantization and the inference server. | See the model and dataset cards of the inputs above | submission notebook |
+| GARC (Generalist Agent Research Collective), Princeton University | The competition, its harness and the game bundles. The reader mechanism our score readers plug into (`gga.state.Reader`) is theirs. | [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent) | submission notebook, this repository |
+| The authors of the four sample games | Off Line, Asteroid Capitalist, Blarglike and Cavebots (quasilyte/cavebots-game). Our readers read these games' own state; no game code is copied. | Each game's own credits | submission notebook, this repository |
+
+## What is ours
+
+The score readers (`local_readers/`), the scored runner and batch scorer (`tools/play.py`, `tools/score_games.py`), the tracer and viewer, the probe agent, the notebook builders, and the documents under `docs/`. Apache License 2.0.

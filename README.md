@@ -1,0 +1,135 @@
+# Generalist Gaming Agent
+
+Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent): one offline agent plays 32 unfamiliar real-time browser games for 10 minutes each, from pixels, and is scored against human references.
+
+**Status (2026-12-28): early.** Nothing from this repository has been submitted to the competition. What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook, unchanged.
+
+## What is here
+
+| Path | What it is | State |
+|---|---|---|
+| [`local_readers/`](local_readers/__init__.py) | Score readers for the four public sample games. The public dataset ships none, so local runs are otherwise unscored. | Checked against on-screen scores; Cavebots is approximate |
+| [`tools/play.py`](tools/play.py), [`tools/score_games.py`](tools/score_games.py) | Play one game, or several, with a score, on the competition's own harness | Working; self-test reproduces exactly |
+| [`agents/`](agents/) | A probe agent for timing and determinism experiments, and a tracer that records what the agent saw and did | Working |
+| [`tools/make_viewer.py`](tools/make_viewer.py) and friends | A frame-by-frame viewer for traces, a latency table, trace comparison | Working |
+| [`notebooks/gga_local_scoring/`](notebooks/gga_local_scoring/) | Kaggle notebook: scores any agent on the sample games. Cannot be submitted. | Built and dry-run locally |
+| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Built; the added cells tested locally; **not yet run on Kaggle GPU** |
+| [`third_party/`](third_party/README.md) | Other participants' scripted solvers for the sample games, unchanged, for measurement | See credits |
+| [`docs/`](docs/) | The plan, measured facts about the harness, the rules checklist, a survey of public notebooks | Current as of the date above |
+
+## Results so far
+
+All local, on the competition's public harness (v0.1.3-266, agent API 1.3), on an Apple M3 Pro, CPU only. Scores are normalized 0..1 exactly as the evaluation does it (best value during the run, mapped between the floor and the human reference in `games.json`), from **our** readers. They compare agents; they do not predict the leaderboard.
+
+| Agent | Off Line | Blarglike | Cavebots | Asteroid Capitalist | Mean |
+|---|---|---|---|---|---|
+| No input at all | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| The public scripted solvers (huikang), 10 min each | 1.00 (raw 2,167; reference 781) | 1.00 (raw 8,932; reference 902) | 0.71 (428 s of 600) | 0.73 (4,200 dollars of 5,760) | 0.86 |
+
+- **The solvers do not reach 1.0 on all four games here**, although their notebook says "at or near 1.0". On Asteroid Capitalist the best run of the 10 minutes earned 4,200 dollars and nothing after minute 5 beat it. On Cavebots the reader saw the battle end at 428 s and a new one start.
+- **Cavebots is not repeatable.** A second run (8 minutes, recorded) was still alive at the 8-minute cut-off, reading 474 s. We have no recording of the first run's ending, so we cannot say whether it was a real defeat or our picture-based reader losing the battle for a moment.
+- These four games are 4 of the 16 on the public leaderboard, so each tenth of a point on one of them is worth about 0.006 there. They are not on the private leaderboard.
+- Some replies were late in these runs (41 to 156 of about 2,900 decisions missed the next decision point), partly because other work ran on the same laptop. Kaggle's numbers may differ.
+
+Things we measured about the harness that change how an agent should be built ([docs/HARNESS_FACTS.md](docs/HARNESS_FACTS.md)):
+
+- The game runs on a virtual clock at 20 frames a second with a decision point every 200 ms. A reply that takes up to about 130 ms lands on the next decision point; 145 to 220 ms costs one more; 900 ms costs four to five.
+- Runs are deterministic: the same inputs at the same frames gave pixel-identical pictures on 299 of 299 frames.
+- A `sequence` action is an open-loop program of up to 200 steps at frame granularity, and a later action replaces what is left of it. Slow thinking can therefore drive fast play.
+- The score is the best value reached during the run, not the final one.
+
+## Quick start
+
+You need Python 3.12 and to have joined the competition on Kaggle (the data is not in this repository and may not be redistributed).
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+make install
+```
+
+Download the competition data and unpack it so that `data/gga_dataset/gga/protocol.py` exists (or set `GGA_ROOT` to its folder):
+
+```bash
+kaggle competitions download -c generalist-gaming-agent -p data
+```
+
+```bash
+unzip -q data/generalist-gaming-agent.zip -d data/gga_dataset
+```
+
+Check the readers (about 8 minutes; every line should end in `matches`):
+
+```bash
+make selftest
+```
+
+Score an agent on the four sample games, 10 game minutes each:
+
+```bash
+python tools/score_games.py --agent third_party/huikang_solvers/scripted_agent.py --minutes 10
+```
+
+Record and look at a run:
+
+```bash
+GGA_TRACE_DIR=$PWD/runs/demo python tools/play.py --game off_line --agent agents/probe_agent.py --minutes 1
+```
+
+```bash
+python tools/make_viewer.py runs/demo/game_00
+```
+
+On macOS the browser runs headless. On Linux, run under Xvfb (`DISPLAY=:99`) as the evaluation does, or set `GGA_HEADLESS=1`.
+
+## The score readers
+
+Each reader plugs into the harness's own mechanism (`gga.state.Reader`): it pins a game file by SHA-256 and appends JavaScript that reports `{state, value}`. The harness polls it every animation frame, keeps the best value and normalizes it.
+
+| Game | Value | How it was checked | Confidence |
+|---|---|---|---|
+| Off Line | the game's score variable, as displayed | on-screen "Score: 3" | exact |
+| Asteroid Capitalist | the game's dollars variable | on-screen "$ 960" | exact |
+| Blarglike | the game's own floor and nutrients, multiplied | on-screen "Score: 2" | exact |
+| Cavebots | battle length timed from the picture | the game's own "Game duration 00:01:30" | within a second or two |
+
+Cavebots keeps its state inside WebAssembly, so its real clock cannot be read. A battle still running when the episode ends reads 4 s short (a perfect run reads 0.99), and a won battle is not recognised as the full 600.
+
+These are reconstructions from the game sources, not the organisers' readers, and the public game builds lack the evaluation's fixes and seeds.
+
+## The Kaggle notebooks
+
+Both are build outputs: edit the sources, then `make notebooks KAGGLE_USER=<your username>`.
+
+- **`gga-local-scoring`** needs only the competition data and a CPU. Put an agent in its `agent.py` cell and run all. It has no inference-server cell, so it cannot be submitted.
+- **`gga-submission`** is [GGA Agent 0.429+](https://www.kaggle.com/code/ozertuu/gga-agent-0-429) by ozertuu, byte for byte, with our scoring section added before its serve cell. On an ordinary "Save & Run All" it plays the sample games twice, once as the submission would (scripted solvers) and once with the model agent and the solvers bypassed, and prints both. In a competition rerun our cells do nothing. Building it needs the base notebook: `kaggle kernels pull ozertuu/gga-agent-0-429 -p data/public_notebooks/ozertuu_gga-agent-0-429 -m`.
+
+What to expect from submitting it: the base's score, which is about 0.36 to 0.37 on average rather than the 0.429 in its title ([docs/PUBLIC_NOTEBOOKS.md](docs/PUBLIC_NOTEBOOKS.md)). It is a measured starting point, not an improvement.
+
+## Competition rules
+
+[docs/RULES_COMPLIANCE.md](docs/RULES_COMPLIANCE.md) maps the rules to this repository. The points that need a person:
+
+- **Sharing.** Code may be shared only within a team or publicly with all participants on the competition forum. This repository is public; link it in the forum.
+- **Data.** The competition dataset must not be redistributed. It is git-ignored here; keep it that way.
+- **Licence.** The rules ask for MIT on a submission's source. This repository and the public notebooks it builds on are Apache 2.0. Ask the hosts before selecting a final submission.
+- **Submissions** are limited to one a day and are always a manual, deliberate step.
+
+## Layout
+
+```
+agents/         probe agent and tracer
+local_readers/  score readers for the sample games
+tools/          play, score, trace tools, notebook builders
+notebooks/      built Kaggle notebooks with their metadata
+third_party/    other participants' code, unchanged
+docs/           plan, harness facts, rules checklist, public-notebook survey
+tests/          unit tests (those needing the dataset are skipped without it)
+data/           competition data and pulled notebooks (git-ignored)
+runs/           run outputs (git-ignored)
+```
+
+## Credits and licence
+
+This project builds on the published work of many competition participants; see [CREDITS.md](CREDITS.md) and [NOTICE](NOTICE). Licensed under the [Apache License 2.0](LICENSE). The competition's harness and games belong to their authors and are not included.
+
+Contributions: see [CONTRIBUTING.md](CONTRIBUTING.md).

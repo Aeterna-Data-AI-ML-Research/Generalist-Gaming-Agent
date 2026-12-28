@@ -1,0 +1,27 @@
+# Competition data and downloads: never commit (competition rules, section B.4.b)
+data/
+# Run outputs: traces, videos, score files
+runs/
+# Kaggle credentials
+kaggle.json
+access_token
+.kaggle/
+.env
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+# Notebooks' scratch
+.ipynb_checkpoints/
+# macOS (the working copy lives on an exFAT volume, which creates ._ files)
+.DS_Store
+._*
+# Editors
+.idea/
+.vscode/
+.claude/
