@@ -1,6 +1,7 @@
 """Build the submission notebook: the best public stack, plus our in-notebook scoring.
 
     python tools/build_submission_notebook.py [kaggle-username]
+    python tools/build_submission_notebook.py USER --name gga-research-a --set SCORE_REPEATS=3   # a research copy
 
 Reads the base notebook (a public Kaggle notebook, Apache 2.0, pulled into
 data/public_notebooks/) and writes notebooks/gga_submission/gga-submission.ipynb
@@ -114,6 +115,8 @@ SCORE_MINUTES = 10     # game minutes per game (the evaluation uses 10)
 #   "model"   the start step + model agent, with the solvers bypassed. These are the only games we can
 #             score locally, so this is our proxy for how the model agent does on the hidden games.
 SCORE_AGENTS = ["router", "model"]
+SCORE_REPEATS = 1      # runs per game and agent; use 3 or more before believing a difference
+SCORE_VIDEO = False    # record the first repeat of each game to /kaggle/working/videos (about 60 MB a game)
 MODEL_WAIT_S = 20 * 60  # "model": wait this long after notebook start for the model server, then skip it
 '''
 
@@ -183,21 +186,26 @@ else:
                 else:
                     print(f"unknown entry in SCORE_AGENTS: {_kind!r}")
                     continue
-                for _game in SCORE_GAMES:                 # one instance plays every game, as in the evaluation
-                    _t0 = time.time()
-                    try:
-                        _row = gga_play.play(_game, agent=_agent, minutes=SCORE_MINUTES)
-                    except Exception as _exc:             # a failed game is reported, the rest still run
-                        _row = {"game": _game, "score": None, "error": repr(_exc)[:300]}
-                    _row.update(agent_kind=_kind, wall_s=round(time.time() - _t0))
-                    SCORE_ROWS.append(_row)
-                    _score = "none" if _row.get("score") is None else f"{_row['score']:.4f}"
-                    print(f"{_kind:7s} {_game:22s} score {_score}  raw {_row.get('raw_best')}  "
-                          f"steps {_row.get('steps')}  decision_s {_row.get('decision_s')}  {_row.get('error', '')}",
-                          flush=True)
+                for _rep in range(SCORE_REPEATS):
+                    for _game in SCORE_GAMES:             # one instance plays every game, as in the evaluation
+                        _t0 = time.time()
+                        _video = (str(WORKING_DIR / "videos" / f"{_kind}_{_game}")
+                                  if SCORE_VIDEO and _rep == 0 else None)
+                        try:
+                            _row = gga_play.play(_game, agent=_agent, minutes=SCORE_MINUTES, video_dir=_video)
+                        except Exception as _exc:         # a failed game is reported, the rest still run
+                            _row = {"game": _game, "score": None, "error": repr(_exc)[:300]}
+                        _row.update(agent_kind=_kind, repeat=_rep, wall_s=round(time.time() - _t0),
+                                    notebook_s=round(time.time() - NOTEBOOK_START_TIME))
+                        SCORE_ROWS.append(_row)
+                        _score = "none" if _row.get("score") is None else f"{_row['score']:.4f}"
+                        print(f"{_kind:7s} rep {_rep} {_game:22s} score {_score}  raw {_row.get('raw_best')}  "
+                              f"steps {_row.get('steps')}  decision_s {_row.get('decision_s')}  "
+                              f"{_row.get('error', '')}", flush=True)
+                        (WORKING_DIR / "local_scores.json").write_text(      # after every game: a crash keeps what was played
+                            json.dumps(SCORE_ROWS, indent=1, default=str))
         finally:
             os.chdir(_cwd)
-        (WORKING_DIR / "local_scores.json").write_text(json.dumps(SCORE_ROWS, indent=1, default=str))
     except Exception:
         import traceback
         traceback.print_exc()
@@ -209,7 +217,8 @@ TABLE = '''if SCORE_ROWS:
         import pandas as pd
 
         _table = pd.DataFrame([{
-            "agent": r["agent_kind"], "game": r["game"], "score": r.get("score") or 0.0, "raw best": r.get("raw_best"),
+            "agent": r["agent_kind"], "game": r["game"], "repeat": r.get("repeat", 0),
+            "score": r.get("score") or 0.0, "raw best": r.get("raw_best"),
             "final state": (r.get("reading") or {}).get("state"), "decisions": r.get("steps"),
             "late replies": sum(n for k, n in (r.get("lag") or {}).items() if k != "1"),
             "decision s (median / p95 / max)": " / ".join(str(v) for v in (r.get("decision_s") or {}).values()),
@@ -217,8 +226,11 @@ TABLE = '''if SCORE_ROWS:
             "best by minute": r.get("best_by_minute"), "error": r.get("error", ""),
         } for r in SCORE_ROWS])
         display(_table.style.format({"score": "{:.4f}"}))
+        if _table["repeat"].max() > 0:
+            display(_table.groupby(["agent", "game"], sort=False)["score"].agg(["mean", "min", "max", "count"])
+                    .style.format("{:.4f}", subset=["mean", "min", "max"]))
         for _kind, _part in _table.groupby("agent", sort=False):
-            print(f"{_kind}: mean over {len(_part)} games {_part['score'].mean():.4f}")
+            print(f"{_kind}: mean over {len(_part)} games played {_part['score'].mean():.4f}")
         print("\\n'router' on these four games is what the public leaderboard sees for them (4 of its 16 games; "
               "they are not on the private leaderboard). 'model' is the general agent on the same games: "
               "our only local proxy for the hidden games.")
@@ -302,19 +314,54 @@ def local_results() -> str:
 
 
 def main() -> None:
-    owner = sys.argv[1] if len(sys.argv) > 1 else "KAGGLE_USERNAME"
-    base_path = BASE_DIR / BASE_FILE
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("owner", nargs="?", default="KAGGLE_USERNAME", help="Kaggle username for the notebook id")
+    ap.add_argument("--name", default="gga-submission", help="notebook slug; anything else builds a research copy")
+    ap.add_argument("--title", default=None, help="notebook title on Kaggle (it must match the slug)")
+    ap.add_argument("--set", action="append", default=[], metavar="SWITCH=VALUE",
+                    help='override a line of the switches cell, e.g. --set SCORE_REPEATS=3')
+    ap.add_argument("--out", default=None, help="output folder (default notebooks/gga_submission, "
+                                                "or runs/notebooks/<name> for a research copy)")
+    ap.add_argument("--base-dir", default=None, help="research copies: a different pulled notebook to build on")
+    ap.add_argument("--patch", action="append", default=[], metavar="OLD=>NEW",
+                    help="research copies: replace text that occurs exactly once in the base's code cells")
+    args = ap.parse_args()
+    owner = args.owner
+    if (args.base_dir or args.patch) and args.name == "gga-submission":
+        sys.exit("--base-dir and --patch are for research copies: give a --name")
+    research = args.name != "gga-submission"
+    out_dir = Path(args.out) if args.out else (REPO / "runs" / "notebooks" / args.name if research else OUT)
+    switches = SWITCHES
+    for item in args.set:
+        key, _, value = item.partition("=")
+        lines = switches.split("\n")
+        hits = [i for i, line in enumerate(lines) if line.startswith(key + " = ")]
+        if len(hits) != 1:
+            sys.exit(f"--set {key}: no such switch")
+        comment = lines[hits[0]].partition("#")[2]
+        lines[hits[0]] = f"{key} = {value}" + (f"   #{comment}" if comment else "")
+        switches = "\n".join(lines)
+    base_dir = Path(args.base_dir) if args.base_dir else BASE_DIR
+    base_path = base_dir / BASE_FILE if not args.base_dir else next(
+        p for p in sorted(base_dir.glob("*.ipynb")) if not p.name.startswith("._"))
     if not base_path.exists():
         sys.exit(f"base notebook not found at {base_path}\nfetch it with:\n"
                  f"  kaggle kernels pull {BASE_REF} -p {BASE_DIR} -m")
     raw = base_path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
-    if digest != BASE_SHA256:
+    if digest != BASE_SHA256 and not args.base_dir:
         print(f"warning: the base notebook differs from the copy this build was written against\n"
               f"  expected {BASE_SHA256}\n  found    {digest}\n"
               f"check its cells (tools/nb_outline.py) and update BASE_SHA256 and BASE_PULLED", file=sys.stderr)
     base = json.loads(raw)
     cells = base["cells"]
+    for item in args.patch:
+        old, _, new = item.partition("=>")
+        hits = [c for c in cells if c["cell_type"] == "code" and old in "".join(c["source"])]
+        if len(hits) != 1 or "".join(hits[0]["source"]).count(old) != 1:
+            sys.exit(f"--patch {old!r}: found in {len(hits)} code cells, need exactly one occurrence")
+        hits[0]["source"] = "".join(hits[0]["source"]).replace(old, new).splitlines(keepends=True)
     serve = [i for i, c in enumerate(cells)
              if c["cell_type"] == "code" and "GGAInferenceServer().run()" in "".join(c["source"])]
     if len(serve) != 1 or serve[0] != len(cells) - 1:
@@ -329,7 +376,12 @@ def main() -> None:
                 .replace("__ROOT__", ROOT).replace("__CREDITS_TABLE__", credits_table())
                 .replace("__LOCAL_RESULTS__", local_results()))
 
-    out = [md(fill(HEADER)), md(fill(CREDITS)), md(fill(RULES)), md(SWITCHES_MD), code(SWITCHES), code(HARDWARE), md(fill(BASE_MD))]
+    header = fill(HEADER)
+    if research:
+        header = (f"> **Research copy `{args.name}`: do not submit.** Built for measurement with these switch "
+                  f"overrides: `{'`, `'.join(args.set) or 'none'}`. Base: `{base_path.parent.name}`. "
+                  f"Patches to the base: `{'`, `'.join(args.patch) or 'none'}`.\n\n") + header
+    out = [md(header), md(fill(CREDITS)), md(fill(RULES)), md(SWITCHES_MD), code(switches), code(HARDWARE), md(fill(BASE_MD))]
     out += [clean(c) for c in cells[:-1]]
     out += [md(SCORING_MD),
             code(f"import os\nfor _sub in ('local_readers', 'tools'):\n"
@@ -341,10 +393,11 @@ def main() -> None:
     nb = {"cells": out, "nbformat": 4, "nbformat_minor": 5,
           "metadata": base.get("metadata", {"kernelspec": {"display_name": "Python 3", "language": "python",
                                                              "name": "python3"}})}
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "gga-submission.ipynb").write_text(json.dumps(nb, indent=1))
-    base_meta = json.loads((BASE_DIR / "kernel-metadata.json").read_text())
-    meta = {"id": f"{owner}/gga-submission", "title": "GGA submission", "code_file": "gga-submission.ipynb",
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / f"{args.name}.ipynb").write_text(json.dumps(nb, indent=1))
+    base_meta = json.loads((base_dir / "kernel-metadata.json").read_text())
+    title = args.title or ("GGA submission" if not research else args.name.replace("-", " "))
+    meta = {"id": f"{owner}/{args.name}", "title": title, "code_file": f"{args.name}.ipynb",
             "language": "python", "kernel_type": "notebook", "is_private": True, "enable_gpu": True,
             "enable_internet": False,
             "dataset_sources": base_meta.get("dataset_sources", []),
@@ -355,9 +408,10 @@ def main() -> None:
     # (gcr.io/kaggle-images/python@sha256:...) gave a session with 48 CPUs and no GPU driver.
     if "machine_shape" in base_meta:
         meta["machine_shape"] = base_meta["machine_shape"]
-    (OUT / "kernel-metadata.json").write_text(json.dumps(meta, indent=1))
-    write_credits_file()
-    print(OUT / "gga-submission.ipynb", f"({len(out)} cells, {len(cells)} from the base)")
+    (out_dir / "kernel-metadata.json").write_text(json.dumps(meta, indent=1))
+    if not research:
+        write_credits_file()
+    print(out_dir / f"{args.name}.ipynb", f"({len(out)} cells, {len(cells)} from the base)")
 
 
 if __name__ == "__main__":

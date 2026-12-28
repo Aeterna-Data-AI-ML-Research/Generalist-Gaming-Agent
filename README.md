@@ -12,10 +12,10 @@ Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming
 | [`tools/play.py`](tools/play.py), [`tools/score_games.py`](tools/score_games.py) | Play one game, or several, with a score, on the competition's own harness | Working; self-test reproduces exactly |
 | [`agents/`](agents/) | A probe agent for timing and determinism experiments, and a tracer that records what the agent saw and did | Working |
 | [`tools/make_viewer.py`](tools/make_viewer.py) and friends | A frame-by-frame viewer for traces, a latency table, trace comparison | Working |
-| [`notebooks/gga_local_scoring/`](notebooks/gga_local_scoring/) | Kaggle notebook: scores any agent on the sample games. Cannot be submitted. | Built and dry-run locally |
-| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Built; the added cells tested locally; **not yet run on Kaggle GPU** |
+| [`notebooks/gga_local_scoring/`](notebooks/gga_local_scoring/) | Kaggle notebook: scores any agent on the sample games. Cannot be submitted. | Run on Kaggle: the reader self-test matched all four stored values |
+| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Built; the added cells tested locally; first Kaggle GPU run in progress |
 | [`third_party/`](third_party/README.md) | Other participants' scripted solvers for the sample games, unchanged, for measurement | See credits |
-| [`docs/`](docs/) | The plan, measured facts about the harness, the rules checklist, a survey of public notebooks | Current as of the date above |
+| [`docs/`](docs/) | The plan, measured facts about the harness, the rules checklist, a survey of public notebooks, and the [research log](docs/RESEARCH_LOG.md) | Current as of the date above |
 
 ## Results so far
 
@@ -24,12 +24,11 @@ All local, on the competition's public harness (v0.1.3-266, agent API 1.3), on a
 | Agent | Off Line | Blarglike | Cavebots | Asteroid Capitalist | Mean |
 |---|---|---|---|---|---|
 | No input at all | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
-| The public scripted solvers (huikang), 10 min each | 1.00 (raw 2,167; reference 781) | 1.00 (raw 8,932; reference 902) | 0.71 (428 s of 600) | 0.73 (4,200 dollars of 5,760) | 0.86 |
+| The public scripted solvers (huikang), 10 min each | 1.00 (raw 2,167; reference 781) | 1.00 (raw 8,932; reference 902) | 0.71 (428 s of 600), 4 runs of 4 | 1.00 in a clean run (7,580 dollars; reference 5,760); 0.73 in a run with many late replies | 0.93 with the clean Asteroid Capitalist run |
 
-- **The solvers do not reach 1.0 on all four games here**, although their notebook says "at or near 1.0". On Asteroid Capitalist the best run of the 10 minutes earned 4,200 dollars and nothing after minute 5 beat it. On Cavebots the reader saw the battle end at 428 s and a new one start.
-- **Cavebots is not repeatable.** A second run (8 minutes, recorded) was still alive at the 8-minute cut-off, reading 474 s. We have no recording of the first run's ending, so we cannot say whether it was a real defeat or our picture-based reader losing the battle for a moment.
+- **The Cavebots solver loses at 7 minutes 8 seconds in every 10-minute run here** (4 of 4). The recording shows the game's own Defeat screen with "Game duration 00:07:08". Its notebook says "at or near 1.0". One slower 8-minute run survived past that point, so the outcome depends on timing and may differ on Kaggle.
+- **The Asteroid Capitalist solver is sensitive to late replies**: 1.00 with 1 late reply, 0.73 with 156 (other work was running on the laptop). One run each way, so this is the likely cause, not a proven one.
 - These four games are 4 of the 16 on the public leaderboard, so each tenth of a point on one of them is worth about 0.006 there. They are not on the private leaderboard.
-- Some replies were late in these runs (41 to 156 of about 2,900 decisions missed the next decision point), partly because other work ran on the same laptop. Kaggle's numbers may differ.
 
 Things we measured about the harness that change how an agent should be built ([docs/HARNESS_FACTS.md](docs/HARNESS_FACTS.md)):
 
@@ -102,6 +101,8 @@ Both are build outputs: edit the sources, then `make notebooks KAGGLE_USER=<your
 
 - **`gga-local-scoring`** needs only the competition data and a CPU. Put an agent in its `agent.py` cell and run all. It has no inference-server cell, so it cannot be submitted.
 - **`gga-submission`** is [GGA Agent 0.429+](https://www.kaggle.com/code/ozertuu/gga-agent-0-429) by ozertuu, byte for byte, with our scoring section added before its serve cell. On an ordinary "Save & Run All" it plays the sample games twice, once as the submission would (scripted solvers) and once with the model agent and the solvers bypassed, and prints both. In a competition rerun our cells do nothing. Building it needs the base notebook: `kaggle kernels pull ozertuu/gga-agent-0-429 -p data/public_notebooks/ozertuu_gga-agent-0-429 -m`.
+
+Research copies for measurement (other switch values, another base notebook, small patches) come from the same script, for example `python tools/build_submission_notebook.py USER --name gga-research-a --set SCORE_REPEATS=3`. They are written to `runs/notebooks/` and are not meant to be submitted.
 
 What to expect from submitting it: the base's score, which is about 0.36 to 0.37 on average rather than the 0.429 in its title ([docs/PUBLIC_NOTEBOOKS.md](docs/PUBLIC_NOTEBOOKS.md)). It is a measured starting point, not an improvement.
 

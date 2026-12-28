@@ -71,18 +71,20 @@ def test_scoring_cell_plays_and_scores(tmp_path, harness_root, monkeypatch, caps
 
     before = os.getcwd()
     env = {"RERUN": False, "LOCAL_SCORE": True, "SCORE_GAMES": ["off_line"], "SCORE_MINUTES": 0.3,
-           "SCORE_AGENTS": ["router", "model", "typo"], "MODEL_WAIT_S": 0, "MANAGER": Manager(),
+           "SCORE_AGENTS": ["router", "model", "typo"], "SCORE_REPEATS": 2, "SCORE_VIDEO": True, "MODEL_WAIT_S": 0, "MANAGER": Manager(),
            "chromium": Chromium(), "Agent": Agent, "NOTEBOOK_START_TIME": time.time(), "WORKING_DIR": tmp_path,
            "os": os, "time": time, "json": json, "Path": Path}
     exec(compile(scoring, "scoring-cell", "exec"), env)
 
     assert os.getcwd() == before
     rows = env["SCORE_ROWS"]
-    assert [(r["agent_kind"], r["game"]) for r in rows] == [("router", "off_line")]
-    assert rows[0].get("error") is None
+    assert [(r["agent_kind"], r["game"], r["repeat"]) for r in rows] == [("router", "off_line", 0),
+                                                                         ("router", "off_line", 1)]
+    assert all(r.get("error") is None for r in rows)
+    assert list((tmp_path / "videos" / "router_off_line").glob("*.webm"))      # the first repeat is recorded
     assert rows[0]["score"] and rows[0]["score"] > 0.02          # the solver stays on the line for 18 s
     assert rows[0]["decision_s"]["max"] < 5
-    assert json.loads((tmp_path / "local_scores.json").read_text())[0]["game"] == "off_line"
+    assert len(json.loads((tmp_path / "local_scores.json").read_text())) == 2
     out = capsys.readouterr().out
     assert "model scoring skipped" in out and "unknown entry in SCORE_AGENTS: 'typo'" in out
 

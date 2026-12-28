@@ -1,0 +1,61 @@
+# Research log
+
+Newest entry first. Each entry says what was asked, how it was run, what came out, and what it changes. Protocols and decision rules are written before the runs.
+
+---
+
+## Night 1 (2026-12-28 to 29): how good is the public model agent on games we can score, and how noisy is that?
+
+### Why this first
+
+Every public result is a leaderboard read with a standard deviation of about 0.02 between identical submissions (goodpjw2008, 68 submissions). At one submission a day, that cannot separate a good change from a bad one. Until tonight nobody outside the hosts could score the model agent on a real competition game. We can, on the four sample games. Before testing any idea we need two numbers: the model agent's score on each of those games, and how much that score moves between identical runs.
+
+### Questions
+
+1. **Baseline.** With the scripted solvers bypassed, what does the public model agent (base: `ozertuu/gga-agent-0-429`) score on each sample game in 10 minutes?
+2. **Noise.** How far apart are three identical runs of it, per game?
+3. **Failure modes.** In the recordings, what stops it on each game: never starts, starts and dies, loops, plays but slowly?
+4. **One candidate.** Does the public variant with the best (weak) evidence, goodpjw2008's "B2 + looks", differ from the base on these games by more than the noise?
+5. **The solvers.** Do the scripted solvers reach 1.0 on Kaggle hardware, as their notebook says? Locally they gave 1.00, 1.00, 0.71 and 0.73.
+
+### Protocol
+
+- Kaggle, RTX Pro 6000, internet off, private notebooks built by `tools/build_submission_notebook.py`.
+- Games: the four sample games in the evaluation's order, 10 game minutes each. One agent instance plays all games of a pass, as in the evaluation.
+- Agent: the start step plus the model agent (`SCORE_AGENTS=["model"]`), 3 passes (`SCORE_REPEATS=3`), first pass recorded on video.
+- Arm A, `gga-research-a`: the base, unchanged.
+- Arm B, `gga-research-b`: goodpjw2008's notebook with its lab switched off (`LAB_ON = False`), which leaves their six small changes and "looks". Known confound: their server is configured for 4 concurrent requests, the base for 2.
+- Scores come from our readers. Cavebots is approximate.
+
+### Decision rule (fixed in advance)
+
+- For one game, call the arms different only if their three-run ranges do not overlap.
+- For the mean over the four games, call the arms different only if the gap is larger than twice the pooled standard deviation of the repeats.
+- Anything else is "no evidence of a difference" and the candidate is shelved, not adopted.
+- Whatever the result, four games cannot stand in for 28 hidden ones. A win here earns a candidate more testing; it does not earn a submission by itself.
+
+### Budget
+
+- At most three private GPU notebook runs tonight beyond the submission notebook's own run, about 2.5 hours each.
+- No further competition submissions. The one made tonight is the unchanged base stack, approved separately.
+- Local CPU work is unrestricted.
+
+### Runs
+
+| Run | What | Started (UTC) | State | Result |
+|---|---|---|---|---|
+| `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | running | |
+| `gga-research-a` | Arm A | | not started | |
+| `gga-research-b` | Arm B | | not started | |
+| `gga-local-scoring` v1 | Reader self-test and the starter policy, CPU | 19:34 | finished 20:42 | F1, F2 |
+| local, `runs/night1` | Solvers on Cavebots x3 and Asteroid Capitalist x2, recorded | 20:13 | running | |
+
+### Findings
+
+**F1. The readers behave on Kaggle exactly as on the laptop** (`gga-local-scoring`, CPU session, finished 20:42 UTC). The self-test reproduced all four stored values (Off Line 3, Blarglike 2, Cavebots 90, Asteroid Capitalist 960) with no late replies, under headed Chromium on Xvfb. The starter policy (Space, Enter, click, hold right) scored 0.004, 0.000, 0.000, 0.000: it never leaves the menu on Cavebots and Asteroid Capitalist.
+
+**F2. A Kaggle CPU session cannot run three of the games at full speed.** In the 10-minute runs the harness completed 1,439 to 1,693 decisions on Blarglike, Cavebots and Asteroid Capitalist instead of 3,000, each taking about 810 s of wall time. Our reading, not yet confirmed from the run's details: the game ran at about half speed and the episode was cut by the harness's wall-clock limit per game (840 s). Off Line (640 x 640) ran all 3,000. Ten-minute scores from CPU sessions are therefore not comparable with GPU-session or laptop scores for the three large games. Short runs (the self-test) are unaffected.
+
+**F3. The public Cavebots solver loses at 7 minutes 8 seconds, every time, on the laptop.** Four 10-minute runs out of four read 428 s (score 0.713). The recording of one shows the game's own Defeat screen with "Game duration 00:07:08", which is 428 s: the solver's sealed pocket is breached, it clicks OK and starts a new battle that cannot beat the first. This also confirms the picture-timed Cavebots reader at a real defeat, to the second. One 8-minute run with a slower game (speed 0.965, one very late reply) was still alive at 474 s, so the outcome depends on timing and may differ on Kaggle.
+
+**F4. The public Asteroid Capitalist solver reached 1.0 in a clean run** (7,580 dollars against a reference of 5,760; 1 late reply). The earlier 0.73 run (4,200 dollars) had 156 late replies while other work ran on the laptop. One run each way: late replies are the likely cause, not a proven one. A second recorded run is still playing.
