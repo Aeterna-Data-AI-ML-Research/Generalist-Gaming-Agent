@@ -456,3 +456,19 @@ The outside figure (0.360 for the unchanged base on 11 games of the original pac
 - **Run P2:** the same notebook again, unchanged (`gga-research-a` version 5), to learn how much each game swings between identical passes. Protocol: nothing is compared with P1 beyond per-game difference and the difference of the two means. It decides how many passes a comparison of two agents needs.
 - **Then** the "keep the best controller" change as a lever with a switch, compared in alternating passes on the eight controller games.
 
+### The `keep_best` lever (built 2026-12-29, not measured)
+
+- **What it acts on:** F25 and F26. The coach replaces its controller every 15 to 22 s whether or not the last one was earning points.
+- **What it does when on:**
+  1. Each coach reply carries a `SCORE:` line read off the screen. The points gained since the previous reading are credited to the controller that played in between, split by time when the controller changed in that interval. A falling score (a new run) earns nothing.
+  2. The best controller is the one with the most points per second over at least 12 s of play.
+  3. When the controllers that replaced it have played 60 s and earned less than a quarter of its rate, the agent puts it back, holds it for 30 s against new code from the coach, and tells the coach why in the controller status. `CODE: none` and the base's own stops (frozen screen, scene change, errors) still end it.
+  4. If it earns nothing in that second run it stops being "the best", so it is not put back again and again.
+- **Where it is:** `tools/levers.py` (`KEEP_BEST`, ours), in the default build but **switched off** (`KEEP_BEST = False`), so the submission notebook plays as before. Five tests cover the score parser, the crediting, the return, the hold and the dismissal on a stand-in agent.
+- **A bug the tests caught before any run:** a dismissed controller was crowned again at once from its old record.
+- **Limits known before measuring:**
+  - It needs a number in the coach's `SCORE:` line. In space_huggers the coach wrote "Level 1, Enemies 11, Lives 6", which reads as a constant 1, so the lever would do nothing there.
+  - A misread score credits the wrong controller.
+  - The best controller of an early, easy phase may be wrong for a later one; the hold then costs up to 30 s per return.
+- **How it will be measured:** one session, arms `{"base": {"KEEP_BEST": False}, "keep": {"KEEP_BEST": True}}` alternating over repeats on the eight controller games of the practice pack, after run P2 has shown how much those games swing between identical passes. Not started.
+

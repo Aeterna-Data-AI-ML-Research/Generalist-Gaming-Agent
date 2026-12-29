@@ -2,11 +2,13 @@
 
 Each lever is a list of (old, new) pairs. `old` must occur exactly once in the base notebook's
 code cells; the builder stops otherwise, so a changed base cannot be patched silently. Every
-lever adds a module-level switch (True in the built notebook) and, with that switch set to
-False, leaves the base's behaviour as it was: the original expression stays in the code.
+lever adds a module-level switch (True in the built notebook, except the levers in BUILT_OFF)
+and, with that switch set to False, leaves the base's behaviour as it was: the original
+expression stays in the code.
 
 The code inside each lever is its author's, taken from their public notebook (Apache 2.0) and
 credited in `tools/credits.json`. What is ours is the switch around it and this packaging.
+`keep_best` is the exception: it is our own.
 
 None of these has evidence behind it that is larger than submission noise. See
 docs/PUBLIC_NOTEBOOKS.md for what each author reports and docs/RESEARCH_LOG.md for what we
@@ -381,10 +383,134 @@ CODE_UNLABELLED = Lever(
     ],
 )
 
-LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED)}
+_KEEP_BEST_METHODS = r"""    # -- lever keep_best (ours) ---------------------------------------------------------------------------
+    @staticmethod
+    def _kb_number(text):
+        # The first number in the coach's SCORE field, or None. A record such as 'BEST 3260' is skipped.
+        text = re.sub(r'(?i)\b(?:best|high(?:est)?|hi|record|top)\b[^0-9;,|/]{0,12}\d[\d,.]*', ' ', text or '')
+        m = re.search(r'\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?', text)
+        return float(m.group(0).replace(',', '')) if m else None
+
+    def _kb_score(self, text, el, can_act):
+        # One coach reply: `text` is its SCORE field, read from the screen at game time `el`.
+        # 1. The points gained since the previous reading go to the controller(s) that played in between,
+        #    by their share of that time. A falling score (a new run) earns nothing.
+        # 2. The best controller is the one with the most points per second over at least KEEP_BEST_MIN_S.
+        # 3. When the controllers that replaced it earn less than KEEP_BEST_RATIO of its rate over
+        #    KEEP_BEST_PATIENCE_S, it is put back and held for KEEP_BEST_HOLD_S.
+        try:
+            now = self.last_elapsed
+            if self.kb_hold and now >= self.kb_hold:          # a hold has run out: did the best earn anything?
+                champ = self.kb_champ
+                if champ is not None and champ.kb_gain - self.kb_stint <= 0:
+                    self.kb_champ = None
+                    champ.kb_gain = champ.kb_secs = 0.0       # its old record no longer counts
+                    self.ctl_events.append(f'best dismissed {now:.1f}s: it earned nothing when put back')
+                self.kb_hold = 0.0
+            v = self._kb_number(text)
+            if v is None:
+                return
+            t0, last = self.kb_t, self.kb_last
+            self.kb_t, self.kb_last = el, v
+            if last is None or el <= t0:
+                return
+            dt, inc = el - t0, max(0.0, v - last)
+            cur = self.ctl
+            parts = [(cur, 1.0)]
+            if self.kb_swap is not None and t0 < self.kb_swap[1]:   # the controller changed in this interval
+                share = max(0.0, min(1.0, (el - self.kb_swap[1]) / dt))
+                parts = [(self.kb_swap[0], 1.0 - share), (cur, share)]
+            for c, w in parts:
+                if c is None or w <= 0:
+                    continue
+                c.kb_gain = getattr(c, 'kb_gain', 0.0) + inc * w
+                c.kb_secs = getattr(c, 'kb_secs', 0.0) + dt * w
+                champ = self.kb_champ
+                if c is champ:
+                    self.kb_since = [0.0, 0.0]
+                elif champ is not None:
+                    self.kb_since[0] += inc * w
+                    self.kb_since[1] += dt * w
+                if (c is not champ and c.kb_gain > 0 and c.kb_secs >= KEEP_BEST_MIN_S
+                        and (champ is None or c.kb_gain / c.kb_secs > champ.kb_gain / champ.kb_secs)):
+                    self.kb_champ, self.kb_since = c, [0.0, 0.0]
+            champ, cur = self.kb_champ, self.ctl
+            if (can_act and champ is not None and cur is not None and cur.on and cur is not champ
+                    and cur.src != champ.src and now >= self.kb_hold
+                    and not str(getattr(champ, 'stopped', '')).startswith('error')   # one the agent dropped stays out
+                    and self.kb_since[1] >= KEEP_BEST_PATIENCE_S
+                    and self.kb_since[0] / self.kb_since[1] < KEEP_BEST_RATIO * champ.kb_gain / champ.kb_secs):
+                back = Controller(champ.fn, champ.src, now)
+                back.kb_gain, back.kb_secs = champ.kb_gain, champ.kb_secs
+                self.kb_why = (f'the controllers after it earned +{self.kb_since[0]:.0f} in {self.kb_since[1]:.0f} s, '
+                               f'it earned +{champ.kb_gain:.0f} in {champ.kb_secs:.0f} s')
+                self.kb_swap = (cur, now)
+                self.ctl = self.kb_champ = back
+                self.ctl_cur = self.ctl_prev = None
+                self.kb_hold, self.kb_stint, self.kb_since = now + KEEP_BEST_HOLD_S, back.kb_gain, [0.0, 0.0]
+                self.ctl_events.append(f'best back {now:.1f}s: {self.kb_why}\n{back.src}')
+        except Exception as e:
+            print('keep_best error:', repr(e)[:160])
+
+    def _kb_note(self, el):
+        # For the coach: why its newest controller is not the one running.
+        if self.ctl is not None and self.ctl is self.kb_champ and el < self.kb_hold:
+            return (f'\n(The agent put your best controller so far back: {self.kb_why}. It stays for '
+                    f'{self.kb_hold - el:.0f} s more; new CODE is ignored until then, CODE: none still stops it.)')
+        return ''
+
+"""
+
+KEEP_BEST = Lever(
+    name="keep_best",
+    switch="KEEP_BEST",
+    who="ours",
+    source="https://github.com/Aeterna-Data-AI-ML-Research/Generalist-Gaming-Agent/blob/main/docs/RESEARCH_LOG.md",
+    summary="Controllers: the agent credits each controller with the points the coach saw it earn, and puts the "
+            "best one back for 30 s when the controllers that replaced it earn less than a quarter of its rate "
+            "over a minute. Ours, after research log F25 and F26. Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: keep the best controller (ours; research log F25, F26) ----------------------------------\n"
+            "KEEP_BEST = False             # put the best-earning controller back when its successors earn far less\n"
+            "KEEP_BEST_MIN_S = 12.0        # a controller needs this much play before it can be the best\n"
+            "KEEP_BEST_PATIENCE_S = 60.0   # its successors get this much play before they are compared with it\n"
+            "KEEP_BEST_RATIO = 0.25        # ... and lose when they earn less than this share of its points per second\n"
+            "KEEP_BEST_HOLD_S = 30.0       # the best, once back, is held this long against new CODE from the coach\n"),
+        ("        self.ctl = None                     # the coach's running controller (Controller) or None\n",
+         "        self.ctl = None                     # the coach's running controller (Controller) or None\n"
+         "        self.kb_t = self.kb_last = self.kb_swap = self.kb_champ = None   # lever keep_best: see _kb_score\n"
+         "        self.kb_since, self.kb_hold, self.kb_stint, self.kb_why = [0.0, 0.0], 0.0, 0.0, ''\n"),
+        ("        if allow_actions:\n"
+         "            self._ctl_advice(out)\n",
+         "        if KEEP_BEST:\n"
+         "            self._kb_score(fields.get('SCORE', ''), el, allow_actions)\n"
+         "        if allow_actions:\n"
+         "            self._ctl_advice(out)\n"),
+        ("        self.ctl = Controller(fn, code, el)\n",
+         "        if KEEP_BEST:\n"
+         "            if self.ctl is not None and self.ctl.on and self.ctl is self.kb_champ and el < self.kb_hold:\n"
+         "                self.ctl_events.append(f'held {el:.1f}s: new code ignored while the best controller is back')\n"
+         "                return\n"
+         "            self.kb_swap = (self.ctl, el)\n"
+         "        self.ctl = Controller(fn, code, el)\n"),
+        ("            parts.append('CONTROLLER: ' + self.ctl.status(el) + '\\n' + self.ctl.src)\n",
+         "            parts.append('CONTROLLER: ' + self.ctl.status(el) + (self._kb_note(el) if KEEP_BEST else '')\n"
+         "                         + '\\n' + self.ctl.src)\n"),
+        ("    def _ctl_brief(self, el):\n",
+         _KEEP_BEST_METHODS + "    def _ctl_brief(self, el):\n"),
+    ],
+)
+
+LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED,
+                                          KEEP_BEST)}
 # What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
 # log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
-DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled"]
+# keep_best (ours, 2026-12-29) is built in but switched off: nothing has measured it yet. With its switch off
+# the agent behaves as without it; a research copy turns it on with SCORE_ARMS or --patch.
+DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best"]
+# levers of DEFAULT whose switch is False in the built notebook
+BUILT_OFF = ["keep_best"]
 
 
 def apply(cells: list, names: list) -> list:

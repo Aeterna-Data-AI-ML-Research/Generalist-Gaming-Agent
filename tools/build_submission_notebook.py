@@ -109,6 +109,10 @@ Checked against the [rules page](https://www.kaggle.com/competitions/generalist-
 
 LEVERS_NOTE = """  None of these comes with evidence larger than submission noise: their authors report a single leaderboard read or a comparison on one game, and the scores in the notebooks' titles are best reads of a stack whose repeat submissions spread by about 0.02 to 0.03. They were chosen because each is small, acts on something the recordings of our own runs show (idle time between replies, no sense of motion in a single frame, controllers that stop on an error), and can be switched off. **Measured by us (2026-12-29, three passes on the four sample games with the scripts bypassed): the base with the first four levers is not distinguishable from the base** (four-game mean 0.237 against 0.219, with a spread of 0.07 between identical passes; a same-session A/B on two games agrees). It ran cleanly: no agent exceptions, no refused actions, no more late replies than the base. `code_unlabelled` is different in kind: it repairs a failure we saw in our own traces. In 4 of 10 traced games of Asteroid Capitalist the coach wrote every controller without the `CODE:` label, and the base dropped them all; with the lever on, all 30 such replies in a 12-game check were taken up (27 started a controller, 2 were rejected with a reason given to the coach, 1 renewed the running controller) and nothing failed. What that is worth in score is not measured. So expect the base's score, about 0.33 to 0.39 on the public leaderboard, not clearly more. Details: `docs/RESEARCH_LOG.md` in our repository, day 2."""
 
+KEEP_BEST_NOTE = """
+
+  `keep_best` is ours and is **switched off**: as built, this notebook plays exactly as without it. It is here so that one session can play the same games with it on and off (`SCORE_ARMS`). Why it exists: in a pass over 14 practice games, four of the eight games played by coach-written controllers reached their best score in the first three minutes and gained nothing afterwards, while the coach replaced its controller 18 to 35 times a game. What it does when on: it credits each controller with the points the coach reads off the screen while that controller plays, and when the controllers that replaced the best one earn less than a quarter of its rate over a minute, it puts the best one back for 30 seconds and tells the coach why. Its limits: it relies on the coach reading a number in its `SCORE:` line, so it does nothing in games without a visible score, and a misread score can credit the wrong controller. Nothing has measured it yet."""
+
 PRACTICE = '''# Research copy only: add the practice games to the harness before anything imports it.
 # The games, their score readers and this installer are a third-party dataset (see the note at the top).
 import glob
@@ -459,14 +463,20 @@ def main() -> None:
             sys.exit(f"the base notebook no longer defines {name}: the scoring cell needs it")
 
     if applied:
-        intro = (f"with {len(applied)} small switchable change{'s' if len(applied) > 1 else ''} taken from other "
-                 f"public notebooks (\"levers\", listed below).")
+        taken = [lv for lv in applied if lv.who != "ours"]
+        off = [lv for lv in applied if lv.name in LV.BUILT_OFF]
+        intro = (f"with {len(taken)} small switchable change{'s' if len(taken) != 1 else ''} taken from other "
+                 f"public notebooks"
+                 + (f" and {len(applied) - len(taken)} of our own" if len(taken) < len(applied) else "")
+                 + (f" ({len(off)} switched off)" if off else "") + " (\"levers\", listed below).")
         rows = ["| Lever | From | What it changes | Switch |", "|---|---|---|---|"]
-        rows += [f"| `{lv.name}` | [{lv.who}]({lv.source}) | {lv.summary} | `{lv.switch} = False` restores the base |"
+        rows += [f"| `{lv.name}` | [{lv.who}]({lv.source}) | {lv.summary} | "
+                 + (f"**Off.** `{lv.switch} = True` turns it on |" if lv in off
+                    else f"`{lv.switch} = False` restores the base |")
                  for lv in applied]
         status = ("- **The agent is the base plus these levers.** Each sits behind its own switch in the agent "
                   "cell, and with the switch off the base's code path runs as before.\n\n" + "\n".join(rows) + "\n\n"
-                  + LEVERS_NOTE)
+                  + LEVERS_NOTE + (KEEP_BEST_NOTE if any(lv.name == "keep_best" for lv in applied) else ""))
         base_changes = ("It is unchanged except for the levers listed at the top; each changed place is marked "
                         "with a `lever:` comment or the lever's switch.")
     else:
