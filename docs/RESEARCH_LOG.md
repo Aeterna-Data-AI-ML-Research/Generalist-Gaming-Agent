@@ -502,3 +502,66 @@ The owner lifted the hold on GPU runs for this one run after the second submissi
   4. For each return: what the score did in the 30 s after it.
 - **What this run cannot say:** two passes per arm give a rough spread only. P1's scores (one earlier pass of the base arm in another session) are context, not part of the rule.
 - **Expectation, stated now:** most likely "no evidence". The lever can only act where the coach writes a plain number as the score; from P1's notes that is g2048, radius_raid, zero_volt_x and pulsegrid, and perhaps bounce_back.
+
+### Run K1, results (`gga-research-a` version 5, 18:01 to 23:38 UTC, 5.6 GPU hours)
+
+- **Health:** all 32 games scored. 0 agent exceptions, 0 action errors, 0 driver errors, no `keep_best error` line. The first game ended 955 s after the start, so the model was ready in time.
+- **Verdict by the rule: no evidence. The lever stays off and is not a submission candidate.**
+  - Eight-game mean: `keep` 0.222 (passes 0.267, 0.177), `base` 0.168 (passes 0.171, 0.166). Gap 0.053, pooled sd 0.045, so the gap is under the bar of 0.090.
+  - canvas_cruiser is lower with `keep` by the per-game rule, which alone rules the lever out as a candidate.
+
+| game | base, pass 0 | keep, pass 1 | base, pass 2 | keep, pass 3 | per-game rule |
+|---|---|---|---|---|---|
+| g2048 | 0.642 | 0.350 | 0.300 | 0.391 | no evidence |
+| radius_raid | 0.013 | 0.023 | 0.022 | 0.035 | keep higher |
+| zero_volt_x | 0.050 | 0.055 | 0.050 | 0.127 | keep higher |
+| space_huggers | 0.046 | 0.220 | 0.046 | 0.046 | no evidence |
+| bounce_back | 0.251 | 0.251 | 0.252 | 0.000 | no evidence |
+| a_dark_room | 0.047 | 1.000 | 0.363 | 0.390 | keep higher |
+| canvas_cruiser | 0.199 | 0.165 | 0.199 | 0.136 | keep lower |
+| pulsegrid | 0.120 | 0.069 | 0.094 | 0.289 | no evidence |
+| **mean** | **0.171** | **0.267** | **0.166** | **0.177** | no evidence |
+
+### Mechanism checks: the lever hardly acted, and never raised a score
+
+1. **How often it acted:** in 2 of the 16 `keep` games, both in pass 3: zero_volt_x and pulsegrid, two returns each. In the other 14 it did nothing at all.
+2. **In the `base` passes:** never, as intended.
+3. **Errors:** none (see health).
+4. **What each of the four returns did:**
+   - zero_volt_x, 302 s: the returned controller earned nothing and was dismissed at 340 s. The game's best (2545) had been reached in minute 3, before the lever first acted.
+   - zero_volt_x, 556 s: one reading of 1000 afterwards, then 0. The best did not move.
+   - pulsegrid, 186 s: readings of 0 afterwards, dismissed at 226 s. The game's best (173542) came in minute 5 from a controller the coach wrote after the dismissal.
+   - pulsegrid, 521 s: readings between 3049 and 16022 afterwards, far under the best.
+- **So the per-game "keep higher" verdicts are not the lever's doing.**
+  - a_dark_room: no controller was started in any of its four games, so the lever had nothing to act on. The 1.000 came from a game the coach chose to play in turn mode.
+  - radius_raid: the lever never acted.
+  - zero_volt_x: the higher score was reached before it acted.
+  - The same holds for "keep lower" in canvas_cruiser: the lever never acted there, and pass 3 had no controller at all.
+
+### Why it acted so rarely
+
+Counted from the coach's `SCORE:` lines in the 16 `keep` games:
+
+- **No rising number to credit (7 games):** bounce_back (a constant "0" or "1000"), space_huggers ("Level 1, 8 kills, Lives 6", read as a constant 1), canvas_cruiser ("?" or one constant), zero_volt_x pass 1 (3 rises in 10 minutes).
+- **No controller to put back (2 games):** a_dark_room, played by the actor or in turn mode.
+- **The controller was already kept (2 games):** g2048 started 2 controllers per game and the coach kept renewing them.
+- **Successors kept earning (2 games):** radius_raid, where the score rose in 59 and 73 of the readings, so no controller fell under a quarter of the best one's rate.
+- **Conditions met (2 of the remaining 3):** zero_volt_x pass 3 and pulsegrid pass 3; pulsegrid pass 1 had rises but no return.
+
+### Findings
+
+- **F28. `keep_best` as built does not help.** It needs a rising on-screen number, several controllers and a slump, and that came together in 2 of 16 games. Where it did act, the old controller earned nothing twice and little twice. In both games the score resets to 0 at each death, so "points per second" mostly measured where in a run a controller happened to play, not how good it was.
+- **F29. This instrument is noisier than P1 suggested.** Since the lever was inert in 14 of 16 `keep` games and raised nothing in the other 2, the four passes are close to four passes of one agent. Their means are 0.171, 0.267, 0.166, 0.177: sd 0.048. One game gives most of that: a_dark_room ranged from 0.047 to 1.000 (sd 0.40). Without it the pass means are 0.189, 0.162, 0.138, 0.146 (sd 0.022).
+- **F30. What that means for measuring:** with a pass-to-pass sd of 0.048, a real gain of 0.03 on this eight-game mean would need about 20 passes per arm (some 50 GPU hours) to show. Two passes per arm can only show gains of about 0.1 or more. The two `base` passes agreeing to 0.005 was luck, not precision.
+- **F31. Single games swing on one early choice.** a_dark_room: live mode gave 0.047 and 0.363, turn mode 0.390 and 1.000 (n = 2 each, not a tested difference). bounce_back: three games stopped at 1003 to 1009 points, the fourth scored 0 after the agent walked into a side room and never reached the first portal. space_huggers: 123 points three times, 210 once.
+- **F32. The coach's score reading is often wrong or not a score.** bounce_back pass 3: it wrote "1000" for 10 minutes while the real score was 0. space_huggers: it writes kills and lives. canvas_cruiser: "?" in most replies. Any lever that steers by the coach's `SCORE:` line inherits this.
+- **F33. A repeated coding slip.** In bounce_back pass 3 the agent rejected six controllers in a row for `AttributeError: 'tuple' object has no attribute 'x'`: the coach set the player to a plain `(500, 500)` and then used it as a blob. The reject reason went back to the coach each time and it repeated the slip.
+
+### Next
+
+- **`keep_best` stays in the notebook switched off.** Nothing here argues for a new `gga-submission` version or a submission.
+- **Candidates this run points to, none built:**
+  1. A scoring signal the agent measures itself instead of the coach's reading (F32). The harness's own score is not available to the agent in the competition, so this would have to come from the screen.
+  2. Telling the coach in the prompt that `s.me()` and `s.find()` return blobs and that positions it invents must be blobs too, or accepting tuples in the helper functions (F33).
+  3. For measuring: drop a_dark_room from the comparison set or treat it separately (F29), and prefer trace counts over scores for deciding whether a mechanism works, as on day 2.
+- **GPU runs are on hold again:** the go-ahead covered this one run.
