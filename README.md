@@ -2,7 +2,7 @@
 
 Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent): one offline agent plays 32 unfamiliar real-time browser games for 10 minutes each, from pixels, and is scored against human references.
 
-**Status (2026-12-28): early.** One submission has been made: the unchanged public stack, to establish a baseline (score pending). What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook, unchanged.
+**Status (2026-12-29): early.** One submission has been made: the unchanged public stack, to establish a baseline. It scored 0.357 on the public leaderboard (rank 1,568 of 3,903 on 2026-12-29). What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook, unchanged.
 
 ## What is here
 
@@ -13,7 +13,7 @@ Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming
 | [`agents/`](agents/) | A probe agent for timing and determinism experiments, and a tracer that records what the agent saw and did | Working |
 | [`tools/make_viewer.py`](tools/make_viewer.py) and friends | A frame-by-frame viewer for traces, a latency table, trace comparison | Working |
 | [`notebooks/gga_local_scoring/`](notebooks/gga_local_scoring/) | Kaggle notebook: scores any agent on the sample games. Cannot be submitted. | Run on Kaggle: the reader self-test matched all four stored values |
-| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Run on Kaggle (RTX Pro 6000) and submitted once on 2026-12-28; score pending |
+| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, unchanged, plus in-notebook scoring | Run on Kaggle (RTX Pro 6000) and submitted once on 2026-12-28; public score 0.357 |
 | [`third_party/`](third_party/README.md) | Other participants' scripted solvers for the sample games, unchanged, for measurement | See credits |
 | [`docs/`](docs/) | The plan, measured facts about the harness, the rules checklist, a survey of public notebooks, and the [research log](docs/RESEARCH_LOG.md) | Current as of the date above |
 

@@ -44,7 +44,7 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 
 | Run | What | Started (UTC) | State | Result |
 |---|---|---|---|---|
-| `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | finished 21:09; submitted 21:12 (ref 60630409) | F5 to F8 |
+| `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | finished 21:09; submitted 21:12 (ref 60630409); scored 0.357 on the public leaderboard | F5 to F8, F14 |
 | `gga-research-a` v1 | Arm A | 21:13 | finished 23:24 | F9 to F11 |
 | `gga-research-b` v1 | Arm B | about 23:00 | finished 23:21 with no scores: this base starts its model server only in a competition rerun (`FULL_COMMIT = False`), which I had not checked. 20 GPU-minutes lost; the builder now refuses such a base unless patched. | |
 | `gga-research-b` v2 | Arm B, with the model server switched on | 23:27 | finished 01:40 | F13 |
@@ -69,6 +69,12 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 **F7. In every game the model agent's score stops rising within the first three minutes.** Best value by minute: Off Line 45 by minute 1, 50 by minute 4, then flat; Blarglike 1, then 2 at minute 4; Cavebots defeated at 177 s; Asteroid Capitalist 1,110 dollars by minute 3, then flat for seven minutes. It spent 63 to 131 s of each game on a game-over screen. So the missing score is not slow accumulation: the agent stalls, dies and fails to recover. The recordings from run A will show how.
 
 **F8. The model agent replies late on a quarter to half of the decision points** (470 to 959 late replies per game, 1,077 to 2,448 decisions made out of 3,000; median decision time 0.04 to 0.46 s). The model server was ready 5 minutes after notebook start, well inside the 15-minute startup limit.
+
+**F14. The submission scored 0.357 on the public leaderboard** (ref 60630409, the unchanged public stack; posted by 03:26 UTC on 2026-12-29, about six hours after submitting). Rank 1,568 of 3,903 teams at that time; the median team has 0.333, the top quarter starts at 0.380, the top tenth at 0.401, and first place has 0.588.
+
+- If the four scripted games scored in the rerun what they scored in our own run (3.99 of 4, F5), the other twelve public games average (0.357 x 16 - 3.99) / 12 = 0.14. That equals the lowest of our four passes on the sample games with the scripts bypassed (0.14, 0.20, 0.31, 0.23; mean 0.22). So the sample games are, if anything, slightly kinder to the model agent than the hidden public games. Kaggle does not publish per-game scores, so the split is an inference, not a reading.
+- One leaderboard score of this stack is itself noisy. From the spread between identical passes (sd 0.06 to 0.07 on a four-game mean), twelve model-played games would give the leaderboard score an sd of roughly 0.03, assuming games vary independently and about as much as the sample games do. On that estimate 0.357 and the many teams sitting at 0.37 to 0.39 are not distinguishable, and a re-submission of the same notebook would typically land between about 0.33 and 0.39.
+- What this means for comparing variants on the leaderboard: a change has to be worth well over 0.03 there to show in one submission.
 
 ### Code reading: what the base model agent does about dying (not a measurement)
 
@@ -139,6 +145,7 @@ Arm B is shelved. This agrees with its authors' own conclusion from 68 leaderboa
 3. **Failure modes.** Not stalls: many short attempts at the same low skill. It restarts quickly and dies the same way.
 4. **The candidate.** Not better; lower on Asteroid Capitalist. Shelved.
 5. **The solvers.** 1.00, 1.00, 0.99, 1.00 on Kaggle's GPU machine. They hold a quarter of the public score and none of the private one.
+6. **The leaderboard.** 0.357, rank 1,568 of 3,903 (F14). About 0.25 of it comes from the four scripts and about 0.11 from the model agent on the other twelve games.
 
 ### What this changes
 
@@ -151,5 +158,5 @@ Arm B is shelved. This agrees with its authors' own conclusion from 68 leaderboa
 
 1. Save the coach's notes, controller sources and per-attempt outcomes into each run's output, then read what it tried on Off Line and Asteroid Capitalist.
 2. Add scored games: readers for a handful of open-licensed browser games of other kinds, checked the way the four were.
-3. Calibrate against the leaderboard once: a submission with the scripted solvers plus the random-input agent would show how much of the public 0.36 the model contributes. It costs one day's submission and needs the owner's go-ahead.
+3. Calibrate against the leaderboard once: a submission with the scripted solvers plus the random-input agent would show how much of the public 0.357 the model contributes (F14 infers about 0.11; this would measure it). It costs one day's submission and needs the owner's go-ahead.
 4. GPU use so far: about 6 hours over four runs (submission run 1.4 h, A 2.2 h, B 0.3 h lost, B again 2.2 h).
