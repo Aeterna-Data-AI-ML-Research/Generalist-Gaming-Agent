@@ -106,3 +106,26 @@ def test_code_unlabelled_takes_a_controller_written_without_the_label():
     agent, pick = _unlabelled_pick(False)
     assert pick("ACT: hold d\n" + code) is None and not agent.ctl_events, "switched off, the base's behaviour"
 
+
+
+def test_practice_pack_is_for_research_copies_only(tmp_path):
+    """--practice-pack attaches the dataset and installs it before any cell of the base; never in the submission."""
+    import subprocess
+    if not BASE.exists():
+        pytest.skip("the base notebook is not pulled (data/ is not in the repository)")
+    build = [sys.executable, str(REPO / "tools" / "build_submission_notebook.py"), "someone"]
+    refused = subprocess.run(build + ["--practice-pack", "a/pack"], capture_output=True, text=True)
+    assert refused.returncode != 0 and "research copies" in refused.stderr
+    out = tmp_path / "copy"
+    subprocess.run(build + ["--name", "gga-research-x", "--out", str(out), "--practice-pack", "a/pack",
+                            "--set", 'SCORE_GAMES=["g2048"]'], check=True, capture_output=True)
+    meta = json.loads((out / "kernel-metadata.json").read_text())
+    assert meta["dataset_sources"][-1] == "a/pack" and meta["id"] == "someone/gga-research-x"
+    code = ["".join(c["source"]) for c in json.loads((out / "gga-research-x.ipynb").read_text())["cells"]
+            if c["cell_type"] == "code"]
+    install = next(i for i, src in enumerate(code) if "_practice_install(" in src)
+    first_harness_use = next(i for i, src in enumerate(code) if "from gga." in src or "rglob('gga/protocol.py')" in src)
+    assert install < first_harness_use, "the practice games are installed before the harness is first imported"
+    assert "KAGGLE_IS_COMPETITION_RERUN" in code[install] and "SystemExit" in code[install]
+    committed = (REPO / "notebooks" / "gga_submission" / "gga-submission.ipynb").read_text()
+    assert "gga_practice" not in committed, "the submission notebook never touches the practice pack"

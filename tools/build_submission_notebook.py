@@ -109,6 +109,22 @@ Checked against the [rules page](https://www.kaggle.com/competitions/generalist-
 
 LEVERS_NOTE = """  None of these comes with evidence larger than submission noise: their authors report a single leaderboard read or a comparison on one game, and the scores in the notebooks' titles are best reads of a stack whose repeat submissions spread by about 0.02 to 0.03. They were chosen because each is small, acts on something the recordings of our own runs show (idle time between replies, no sense of motion in a single frame, controllers that stop on an error), and can be switched off. **Measured by us (2026-12-29, three passes on the four sample games with the scripts bypassed): the base with the first four levers is not distinguishable from the base** (four-game mean 0.237 against 0.219, with a spread of 0.07 between identical passes; a same-session A/B on two games agrees). It ran cleanly: no agent exceptions, no refused actions, no more late replies than the base. `code_unlabelled` is different in kind: it repairs a failure we saw in our own traces. In 4 of 10 traced games of Asteroid Capitalist the coach wrote every controller without the `CODE:` label, and the base dropped them all; with the lever on, all 30 such replies in a 12-game check were taken up (27 started a controller, 2 were rejected with a reason given to the coach, 1 renewed the running controller) and nothing failed. What that is worth in score is not measured. So expect the base's score, about 0.33 to 0.39 on the public leaderboard, not clearly more. Details: `docs/RESEARCH_LOG.md` in our repository, day 2."""
 
+PRACTICE = '''# Research copy only: add the practice games to the harness before anything imports it.
+# The games, their score readers and this installer are a third-party dataset (see the note at the top).
+import glob
+import os
+import sys
+if os.getenv("KAGGLE_IS_COMPETITION_RERUN", "").strip().lower() in {"1", "true"}:
+    raise SystemExit("a research copy with practice games must never be submitted")
+_pack = glob.glob("/kaggle/input/**/gga_practice/install.py", recursive=True)[0].rsplit("/gga_practice/", 1)[0]
+sys.path.insert(0, _pack)
+from gga_practice import install as _practice_install, practice_games as _practice_games
+# as_hidden: the agent gets only the description and controls, as for the 28 hidden games
+PRACTICE_ROOT = _practice_install(as_hidden=True)
+PRACTICE_GAMES = list(_practice_games())
+print(len(PRACTICE_GAMES), "practice games installed in", PRACTICE_ROOT, ":", PRACTICE_GAMES)
+'''
+
 SWITCHES_MD = """## Our switches
 """
 
@@ -379,12 +395,16 @@ def main() -> None:
     ap.add_argument("--levers", default=None, metavar="A,B|none",
                     help=f"changes from other public notebooks to apply (tools/levers.py); "
                          f"default: {','.join(LV.DEFAULT) or 'none'}; known: {','.join(LV.LEVERS)}")
+    ap.add_argument("--practice-pack", default=None, metavar="OWNER/SLUG",
+                    help="research copies: attach this Kaggle dataset of extra scorable games (the GGA practice "
+                         "pack or a copy of it) and install it before the base's cells; name its games in "
+                         "--set SCORE_GAMES=[...]")
     ap.add_argument("--patch", action="append", default=[], metavar="OLD=>NEW",
                     help="research copies: replace text that occurs exactly once in the base's code cells")
     args = ap.parse_args()
     owner = args.owner
-    if (args.base_dir or args.patch) and args.name == "gga-submission":
-        sys.exit("--base-dir and --patch are for research copies: give a --name")
+    if (args.base_dir or args.patch or args.practice_pack) and args.name == "gga-submission":
+        sys.exit("--base-dir, --patch and --practice-pack are for research copies: give a --name")
     research = args.name != "gga-submission"
     out_dir = Path(args.out) if args.out else (REPO / "runs" / "notebooks" / args.name if research else OUT)
     switches = SWITCHES
@@ -468,7 +488,17 @@ def main() -> None:
                   f"overrides: `{'`, `'.join(args.set) or 'none'}`. Base: `{base_path.parent.name}`. "
                   f"Patches to the base: `{'`, `'.join(args.patch) or 'none'}`. "
                   f"Levers: `{'`, `'.join(lv.name for lv in applied) or 'none'}`.\n\n") + header
-    out = [md(header), md(fill(CREDITS)), md(fill(RULES)), md(SWITCHES_MD), code(switches), code(HARDWARE), md(fill(BASE_MD))]
+    if args.practice_pack:
+        header = (f"> **Practice games.** This copy attaches the dataset "
+                  f"[{args.practice_pack}](https://www.kaggle.com/datasets/{args.practice_pack}): the GGA Practice "
+                  f"Pack by teddybrown414 (14 open-licence browser games with score readers in the harness's "
+                  f"format), or a copy of it with fixes. Its installer builds a writable twin of the harness in "
+                  f"`/tmp` and registers the readers; the competition data is not changed. These games are "
+                  f"never leaderboard games, and their reference scores are the pack author's estimates.\n\n") + header
+    out = [md(header), md(fill(CREDITS)), md(fill(RULES)), md(SWITCHES_MD), code(switches), code(HARDWARE)]
+    if args.practice_pack:
+        out.append(code(PRACTICE))
+    out.append(md(fill(BASE_MD)))
     out += [clean(c) for c in cells[:-1]]
     out += [md(SCORING_MD),
             code(f"import os\nfor _sub in ('local_readers', 'tools'):\n"
@@ -487,7 +517,7 @@ def main() -> None:
     meta = {"id": f"{owner}/{args.name}", "title": title, "code_file": f"{args.name}.ipynb",
             "language": "python", "kernel_type": "notebook", "is_private": True, "enable_gpu": True,
             "enable_internet": False,
-            "dataset_sources": base_meta.get("dataset_sources", []),
+            "dataset_sources": base_meta.get("dataset_sources", []) + ([args.practice_pack] if args.practice_pack else []),
             "kernel_sources": base_meta.get("kernel_sources", []),
             "competition_sources": base_meta.get("competition_sources", ["generalist-gaming-agent"]),
             "model_sources": base_meta.get("model_sources", [])}

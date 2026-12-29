@@ -382,3 +382,31 @@ The owner asked for research to continue until 13:00 local time, aiming at the l
 - **What it means for this submission.** If the scoring machine loads the model as slowly as this one did, the general agent plays its first four or five games with probe inputs only; at B3's rate, nine or ten. On the public leaderboard that would cost roughly 0.02 to 0.04, about one standard deviation of submission noise. We cannot see which case the scoring run gets. The leaderboard keeps the best score, so 0.357 stands whatever happens.
 - **The Blarglike and Cavebots trace is still open**, since the `model` games did not play.
 
+## Day 2, fourth part (2026-12-29): a wider instrument
+
+### Why
+
+Four sample games cannot show a gain of the size anyone reports: under the model one sits at zero (Blarglike), one at the level of random input (Off Line), and the other two swing by a factor of two between identical passes. The owner approved downloading the practice pack to widen the measurement to about 15 games.
+
+### The pack, as inspected before use
+
+- **What:** `dabblingfrancis/gga-practice-pack-fixed` (public Kaggle dataset, 4.9 MB, 383 files), a copy of teddybrown414's GGA Practice Pack with fixes to six games. Fourteen open-licence browser games in twelve genres, each at a pinned upstream commit with its licence file, plus score readers in the harness's own format and a 100-line installer.
+- **Checked:** the pack's Python files were read in full: they copy the harness code to `/tmp`, link the game folders, add rows to a copy of `games.json` and register readers; no network, no subprocess, nothing written outside `/tmp`. All 19 hooked game files match their pinned SHA-256. Every patch either exposes an object the game already has, appends a reader function returning `{state, value}`, or removes an external link (fonts, analytics, a CDN copy of jQuery). No patch adds a URL or a network call.
+- **Not run on this computer.** The pack's code and the games run only inside Kaggle notebooks.
+- **Limits its authors state:** the reference scores are their estimates of good play, not human baselines, so the normalised scores are for comparing agents with each other. Scores from the fixed copy cannot be compared with scores from the original.
+
+### How it is wired in
+
+- `tools/build_submission_notebook.py --practice-pack OWNER/SLUG`, research copies only (the builder refuses it for `gga-submission`, and a test checks the committed submission notebook never mentions the pack). It attaches the dataset and adds one cell before the base's cells that calls the pack's installer; that cell stops the notebook if it ever ran in a competition rerun.
+- The agent gets each practice game the way it gets a hidden game: description and controls only, no game id, title or genre. Our scoring cell, trace and tables work unchanged.
+
+### Baseline run P1, protocol written before any result
+
+- **What:** the submission's agent (base plus five levers), `model` kind, the 14 practice games in the pack's order, 10 minutes each, one pass, trace on. `gga-research-a` version 4. The wait for the model server is raised from 20 to 75 minutes so a slow load (F22, F24) does not waste the run.
+- **Questions:**
+  1. Do all 14 games load, start and report a score under our runner?
+  2. Which games are usable for comparing agents, meaning the score is neither stuck at zero nor at the cap?
+  3. What does the trace show on each kind of game: who plays, and are there failures of the F21 kind?
+- **What one pass cannot say:** how much each game swings between identical passes. That needs a second pass, and decides how many passes a comparison needs.
+- **Outside figure to compare with, not a target:** another participant reports 0.360 for the unchanged base on the 11 playable games of the original pack.
+
