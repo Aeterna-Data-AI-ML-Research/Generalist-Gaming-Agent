@@ -41,3 +41,13 @@ def test_controllers_without_the_label_are_counted():
     s = tr.summarise(row)
     assert s["unlabelled"] == 1 and s["events"]["unlabelled"] == 1
     assert "without the CODE: label 1, of which the agent picked up 1" in tr.report([row])
+
+
+def test_keep_best_events_are_counted():
+    row = {"game": "g", "repeat": 1, "arm": "keep", "score": 0.1, "raw_best": 5, "modes": [[0, "ctl"]], "advice": [],
+           "ctl_events": ["start 5.0s:\ndef control(s): ...", "best back 90.0s: the controllers after it earned +0 in 61 s",
+                          "held 95.5s: new code ignored while the best controller is back",
+                          "best dismissed 125.0s: it earned nothing when put back"]}
+    events = tr.summarise(row)["events"]
+    assert events["best back"] == 1 and events["held"] == 1 and events["best dismissed"] == 1 and events["start"] == 1
+    assert "best controller put back 1, new code held off 1, dismissed after earning nothing 1" in tr.report([row])

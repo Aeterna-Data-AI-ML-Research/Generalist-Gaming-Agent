@@ -32,7 +32,7 @@ def mode_shares(modes: list, end_s: float = 600.0) -> dict:
 
 
 def event_kind(event: str) -> str:
-    """'start', 'reject', 'resume', 'returned' or 'stop: <reason>' for one controller event line."""
+    """'start', 'reject', 'resume', 'returned', a keep_best event or 'stop: <reason>' for one event line."""
     head = event.split("\n", 1)[0]
     if head.startswith("start"):
         return "start"
@@ -44,6 +44,9 @@ def event_kind(event: str) -> str:
         return "returned"
     if head.startswith("unlabelled code"):
         return "unlabelled"
+    for kind in ("best back", "best dismissed", "held"):          # lever keep_best
+        if head.startswith(kind + " "):
+            return kind
     match = re.match(r"stop [\d.]+s after (\d+) calls: (.*)", head)
     if match:
         reason = match.group(2)
@@ -90,6 +93,10 @@ def report(rows: list) -> str:
         if s["unlabelled"]:
             out.append(f"{'':20s} controllers written without the CODE: label {s['unlabelled']}, "
                        f"of which the agent picked up {s['events'].get('unlabelled', 0)}")
+        if any(k in s["events"] for k in ("best back", "best dismissed", "held")):
+            out.append(f"{'':20s} keep_best: best controller put back {s['events'].get('best back', 0)}, "
+                       f"new code held off {s['events'].get('held', 0)}, "
+                       f"dismissed after earning nothing {s['events'].get('best dismissed', 0)}")
         if s["motion_counts"]:
             out.append(f"{'':20s} motion cues: {s['motion_counts']}")
     return "\n".join(out)

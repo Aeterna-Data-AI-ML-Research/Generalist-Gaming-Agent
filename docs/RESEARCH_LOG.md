@@ -480,3 +480,25 @@ The outside figure (0.360 for the unchanged base on 11 games of the original pac
   1. Run P2, the identical second pass, on the eight controller games of the practice pack (about 1.5 GPU hours).
   2. The `keep_best` on/off comparison on the same eight games.
 - **Submission 60663317: public score 0.362** (complete by 17:59 UTC). The first submission, the unchanged base, scored 0.357. The expectation written before submitting was 0.33 to 0.39. A difference of 0.005 is inside the spread of repeat submissions of one notebook (about 0.02 to 0.03), so this is one more read of the base's level and no evidence for or against the five levers.
+
+## Day 2, fifth part (2026-12-29 evening): the first comparison on the wider instrument
+
+The owner lifted the hold on GPU runs for this one run after the second submission's score came in (0.362).
+
+### Run K1, protocol written before any result
+
+- **Question:** does `keep_best` change the score on the eight controller games of the practice pack?
+- **What:** `gga-research-a` version 5. The submission's agent (base plus the five levers that are on), `model` kind. Games, in this order: g2048, radius_raid, zero_volt_x, space_huggers, bounce_back, a_dark_room, canvas_cruiser, pulsegrid. 10 minutes each, trace on.
+- **Arms, alternating in one session:** pass 0 `base` (`KEEP_BEST = False`), pass 1 `keep` (`True`), pass 2 `base`, pass 3 `keep`. Four passes of eight games, about 5.5 GPU hours.
+- **Decision rule, unchanged from day 1:**
+  - Per game: the arms differ only if the two scores of one arm do not overlap the two of the other.
+  - For the eight-game mean: the arms differ only if the gap is more than twice the pooled standard deviation of the pass means.
+  - Anything else is "no evidence".
+- **What would make it a submission candidate:** the mean rule met in favour of `keep`, and no game where `keep` is lower by the per-game rule. Otherwise the lever stays off.
+- **Mechanism checks, whatever the scores say:**
+  1. How often the lever acted in the `keep` passes ("best back", "held", "best dismissed" events), and in which games.
+  2. That it never acted in the `base` passes.
+  3. Agent exceptions, action errors, and any `keep_best error` line in the log.
+  4. For each return: what the score did in the 30 s after it.
+- **What this run cannot say:** two passes per arm give a rough spread only. P1's scores (one earlier pass of the base arm in another session) are context, not part of the rule.
+- **Expectation, stated now:** most likely "no evidence". The lever can only act where the coach writes a plain number as the score; from P1's notes that is g2048, radius_raid, zero_volt_x and pulsegrid, and perhaps bounce_back.
