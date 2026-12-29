@@ -472,3 +472,11 @@ The outside figure (0.360 for the unchanged base on 11 games of the original pac
   - The best controller of an early, easy phase may be wrong for a later one; the hold then costs up to 30 s per return.
 - **How it will be measured:** one session, arms `{"base": {"KEEP_BEST": False}, "keep": {"KEEP_BEST": True}}` alternating over repeats on the eight controller games of the practice pack, after run P2 has shown how much those games swing between identical passes. Not started.
 
+
+### End state, 2026-12-29 evening
+
+- **On hold by the owner's decision:** no Kaggle GPU runs until the public score of submission 60663317 is in. Nothing is queued or running.
+- **Waiting for a go-ahead, in this order:**
+  1. Run P2, the identical second pass, on the eight controller games of the practice pack (about 1.5 GPU hours).
+  2. The `keep_best` on/off comparison on the same eight games.
+- **Submission 60663317:** still pending at 15:40 UTC, four hours after it was made.
