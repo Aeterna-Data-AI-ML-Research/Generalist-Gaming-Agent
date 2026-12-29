@@ -52,3 +52,15 @@ def test_missing_score_counts_zero_and_agent_filter(tmp_path):
 def test_incomplete_pass_is_left_out_of_pass_means():
     data = rows({"g1": [0.1, 0.2, 0.3], "g2": [0.1, 0.2]})        # the third pass stopped after g1
     assert len(cr.summarise(data)["pass_means"]) == 2
+
+
+def test_load_can_pick_one_arm(tmp_path):
+    path = tmp_path / "ab.json"
+    path.write_text(json.dumps([
+        {"game": "g", "repeat": 0, "arm": "base", "score": 0.1, "agent_kind": "model"},
+        {"game": "g", "repeat": 1, "arm": "levers", "score": 0.3, "agent_kind": "model"},
+        {"game": "g", "repeat": 2, "arm": "base", "score": 0.2, "agent_kind": "model"},
+    ]))
+    assert [r["score"] for r in cr.load(f"{path}#base", "model")] == [0.1, 0.2]
+    assert [r["score"] for r in cr.load(f"{path}#levers", "model")] == [0.3]
+    assert len(cr.load(path, "model")) == 3

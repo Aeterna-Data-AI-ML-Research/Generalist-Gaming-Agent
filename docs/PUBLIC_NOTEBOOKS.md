@@ -7,7 +7,7 @@ Survey date: 2026-12-29. The ten notebooks with the highest "Public Score" on th
 1. **All ten are one agent.** Same model (Qwen3.8-Flash-Next W4A16 on SGLang with an MTP drafter), same four scripted sample-game solvers, same coach-and-actor design. Eight are the base or the base with additions; one is an ancestor; one is a byte-for-byte copy of that ancestor; one is a sibling missing several of the base's parts.
 2. **The scores in the list (0.409 to 0.429) are best reads, not typical ones.** Repeat submissions of this stack spread by about 0.02 to 0.03 (goodpjw2008: 68 submissions, mean 0.362, sd 0.019; our estimate from repeated local passes: about 0.03). Our own submission of the top notebook, unchanged, scored **0.357**. A notebook showing 0.42 should be expected to score about 0.36 when resubmitted.
 3. **No author shows a lever that beats that spread.** Evidence is a single leaderboard read, a comparison on one game, or nothing.
-4. **What we merged:** four small changes, each behind its own switch (`tools/levers.py`). What we measured for them is in the last section.
+4. **What we merged:** five small changes, each behind its own switch (`tools/levers.py`): four on the first pass, and one repair added after our own trace showed the failure it repairs. What we measured is in the last two sections.
 
 ## The ten notebooks
 
@@ -62,8 +62,19 @@ Each is a text edit to the base, applied at build time by `tools/build_submissio
 | `cover` | shaoyuantang (#3) | Real-time play: a timed hold of one key that ends the actor's program becomes open-ended (at least 0.6 s), so the game is not idle while the model thinks | Real-time keyboard games | `COVER` |
 | `motion_cues` | ozertuu (#7), after shaoyuantang | The actor also gets an earlier frame and a change map when the game's description mentions keyboard steering and shooting or dodging, and no mouse aiming, jumping, puzzles, cards, strategy or building | Keyboard shooters and dodgers. Of the four sample games: Off Line only | `MOTION_CUES` |
 | `dict_points` | flexonafft (#5) | Controller geometry helpers accept `{'x': .., 'y': ..}` as a point instead of raising | Any game where the coach writes a controller | `DICT_POINTS` |
+| `code_unlabelled` | wangtonghe (#8) for the idea; our code | A controller the coach writes without the `CODE:` label is used instead of dropped (see "A defect nine of the ten share" below) | Any game where the coach writes a controller | `CODE_UNLABELLED` |
 
 On the public leaderboard the four sample games are played by scripts, so the levers can only act on the other twelve public games and on the sixteen private ones.
+
+## A defect nine of the ten share
+
+Seen on 2026-12-29 in a trace of the coach's replies in our own run (research log, F21).
+
+- **What happens.** The coach is asked to put its controller after a `CODE:` label. The parser (`_ctl_advice`) looks for that label and returns when it is missing. In 4 of the 10 games of Asteroid Capitalist we traced, the coach wrote its controller as a Python block straight after the `ACT:` line in every reply that had one (17 replies in the first such game). Every controller was dropped, nothing was logged, and the coach was not told; its replies show it believed the controller was running. The slower actor played the whole game.
+- **Where.** The lines `m = re.search(r'(?im)^[ \t*#]*CODE[ \t*]*:', out)` and `if not m: return` are in all ten notebooks above.
+- **Who already repairs it.** wangtonghe's notebook (#8) does: its `_team_recover_code` adds the label to a reply that has exactly one Python block with `def control`, a single `MODE:` line saying live, and nothing after the block. It was one of the seventeen changes we listed without evidence. The other nine have no repair. Our trace is the first evidence we know of that the failure happens, and of how much it removes when it does.
+- **Our change.** Lever `code_unlabelled` (switch `CODE_UNLABELLED`), credited to wangtonghe for the idea and written separately: with no label, the code block that holds `def control` goes down the same compile, trial and start path as a labelled one. Checked on Kaggle in 12 short games: all 30 unlabelled controllers were taken up (27 started, 2 rejected with a reason, 1 renewed the running one) and nothing failed (research log, F23). It is in the notebook's default set since 2026-12-29.
+- **What it is worth is not measured.** It restores what the stack intends in the games where the label is missing. We have no evidence yet that those games then score more.
 
 ## What we measured
 
@@ -82,4 +93,4 @@ Two runs on Kaggle's RTX Pro 6000 on 2026-12-29, three passes each on the four s
 - **Asteroid Capitalist was higher in four of the six passes of both runs** (0.29 to 0.42) than in any base pass (0.19 to 0.23). The two runs share no lever, and the base was run a day earlier, so this is as likely a day-to-day difference or chance as an effect of either. It needs a base run on the same day before it means anything.
 - **`motion_cues` showed nothing on the one sample game it applies to**: Off Line read 46, 47 and 46 points, the value the base and a random-input agent also land on. The run did not record how often the cue was actually shown; the lever now prints that count.
 
-**Decision.** The four levers stay in the submission notebook, switched on: the owner asked for the merge, they cost nothing we could measure, and each can be switched off. They are not an improvement we can show. wangtonghe's bundle is not taken. The expected public score is unchanged: about 0.33 to 0.39.
+**Decision.** The first four levers stay in the submission notebook, switched on: the owner asked for the merge, they cost nothing we could measure, and each can be switched off. They are not an improvement we can show. wangtonghe's bundle is not taken. The expected public score is unchanged: about 0.33 to 0.39.

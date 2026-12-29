@@ -107,7 +107,7 @@ Checked against the [rules page](https://www.kaggle.com/competitions/generalist-
 | Submission limit: one per day | Submitting is a manual step. |
 """
 
-LEVERS_NOTE = """  None of these comes with evidence larger than submission noise: their authors report a single leaderboard read or a comparison on one game, and the scores in the notebooks' titles are best reads of a stack whose repeat submissions spread by about 0.02 to 0.03. They were chosen because each is small, acts on something the recordings of our own runs show (idle time between replies, no sense of motion in a single frame, controllers that stop on an error), and can be switched off. **Measured by us (2026-12-29, three passes on the four sample games with the scripts bypassed): the base with these four levers is not distinguishable from the base** (four-game mean 0.237 against 0.219, with a spread of 0.07 between identical passes). It ran cleanly: no agent exceptions, no refused actions, no more late replies than the base. So expect the base's score, about 0.33 to 0.39 on the public leaderboard, not more. Details: `docs/RESEARCH_LOG.md` in our repository, day 2."""
+LEVERS_NOTE = """  None of these comes with evidence larger than submission noise: their authors report a single leaderboard read or a comparison on one game, and the scores in the notebooks' titles are best reads of a stack whose repeat submissions spread by about 0.02 to 0.03. They were chosen because each is small, acts on something the recordings of our own runs show (idle time between replies, no sense of motion in a single frame, controllers that stop on an error), and can be switched off. **Measured by us (2026-12-29, three passes on the four sample games with the scripts bypassed): the base with the first four levers is not distinguishable from the base** (four-game mean 0.237 against 0.219, with a spread of 0.07 between identical passes; a same-session A/B on two games agrees). It ran cleanly: no agent exceptions, no refused actions, no more late replies than the base. `code_unlabelled` is different in kind: it repairs a failure we saw in our own traces. In 4 of 10 traced games of Asteroid Capitalist the coach wrote every controller without the `CODE:` label, and the base dropped them all; with the lever on, all 30 such replies in a 12-game check were taken up (27 started a controller, 2 were rejected with a reason given to the coach, 1 renewed the running controller) and nothing failed. What that is worth in score is not measured. So expect the base's score, about 0.33 to 0.39 on the public leaderboard, not clearly more. Details: `docs/RESEARCH_LOG.md` in our repository, day 2."""
 
 SWITCHES_MD = """## Our switches
 """
@@ -125,6 +125,11 @@ SCORE_AGENTS = ["router", "model"]
 SCORE_REPEATS = 1      # runs per game and agent; use 3 or more before believing a difference
 SCORE_VIDEO = False    # record the first repeat of each game to /kaggle/working/videos (about 60 MB a game)
 SCORE_NEW_AGENT_EACH_REPEAT = False   # True for an agent that remembers earlier games: repeats then start blank
+# A/B inside one session: a dict of arm name -> {switch: value}. Repeat r plays arm r % len(arms), so the
+# arms alternate and share the machine, the day and the model server. None: no switching.
+#   SCORE_ARMS = {"base": {"COVER": False, "QUIET_TAIL": False}, "levers": {}}
+SCORE_ARMS = None
+SCORE_TRACE = True     # "model" rows: save the coach's replies, controller events and the mode timeline
 MODEL_WAIT_S = 20 * 60  # "model": wait this long after notebook start for the model server, then skip it
 '''
 
@@ -178,6 +183,29 @@ else:
         try:
             gga_play.setup()                              # installs our readers
             _router = Agent()                             # exactly what the submission serves
+            _arms = list((SCORE_ARMS or {}).items())
+            _arm_keys = sorted({k for _, _set in _arms for k in _set})
+            _arm_base = {k: globals()[k] for k in _arm_keys}      # a misspelt switch fails here, before any game
+            _trace_advice, _trace_modes, _trace_rows = [], [], []
+            if SCORE_TRACE and "model" in SCORE_AGENTS:
+                # Records what the model agent was told and did. It wraps two methods of the agent class for
+                # this ordinary run only; a competition rerun never reaches this cell.
+                def _traced(_cls):
+                    _read, _step = _cls._read_advice, _cls.step
+                    def _read_advice(self, out, el, *args, **kwargs):
+                        _trace_advice.append({"t": round(float(el), 1), "text": str(out)[:8000]})
+                        return _read(self, out, el, *args, **kwargs)
+                    def _step_traced(self, obs, tools):
+                        _act = _step(self, obs, tools)
+                        _mode = getattr(self, "mode", "")
+                        if not _trace_modes or _trace_modes[-1][1] != _mode:
+                            _trace_modes.append([round(float(obs.elapsed_s), 1), _mode])
+                        return _act
+                    _cls._read_advice, _cls.step = _read_advice, _step_traced
+                try:
+                    _traced(MODEL_AGENT)
+                except Exception as _exc:
+                    print("trace not installed:", repr(_exc)[:200])
             for _kind in SCORE_AGENTS:
                 if _kind == "model":
                     try:
@@ -196,6 +224,9 @@ else:
                         _router = Agent()
                     # "model": the start step + MODEL_AGENT, without the scripted solvers
                     _agent = _router.fallback if _kind == "model" else _router
+                    _arm = _arms[_rep % len(_arms)] if _arms else (None, {})
+                    globals().update(_arm_base)
+                    globals().update(_arm[1])
                     for _game in SCORE_GAMES:             # one instance plays every game, as in the evaluation
                         _t0 = time.time()
                         _video = (str(WORKING_DIR / "videos" / f"{_kind}_{_game}")
@@ -204,17 +235,28 @@ else:
                             _row = gga_play.play(_game, agent=_agent, minutes=SCORE_MINUTES, video_dir=_video)
                         except Exception as _exc:         # a failed game is reported, the rest still run
                             _row = {"game": _game, "score": None, "error": repr(_exc)[:300]}
-                        _row.update(agent_kind=_kind, repeat=_rep, wall_s=round(time.time() - _t0),
+                        _row.update(agent_kind=_kind, repeat=_rep, arm=_arm[0], wall_s=round(time.time() - _t0),
                                     notebook_s=round(time.time() - NOTEBOOK_START_TIME))
                         SCORE_ROWS.append(_row)
+                        if _kind == "model" and SCORE_TRACE:
+                            _model = getattr(_agent, "gemma", None)
+                            _trace_rows.append({"game": _game, "repeat": _rep, "arm": _arm[0],
+                                                "score": _row.get("score"), "raw_best": _row.get("raw_best"),
+                                                "best_by_minute": _row.get("best_by_minute"),
+                                                "modes": list(_trace_modes), "advice": list(_trace_advice),
+                                                "ctl_events": [str(e)[:6000] for e in getattr(_model, "ctl_events", [])],
+                                                "motion_counts": getattr(_model, "motion_counts", None)})
+                            (WORKING_DIR / "coach_trace.json").write_text(json.dumps(_trace_rows, default=str))
+                        del _trace_advice[:], _trace_modes[:]
                         _score = "none" if _row.get("score") is None else f"{_row['score']:.4f}"
-                        print(f"{_kind:7s} rep {_rep} {_game:22s} score {_score}  raw {_row.get('raw_best')}  "
+                        print(f"{_kind:7s} rep {_rep} {str(_arm[0] or ''):7s} {_game:22s} score {_score}  raw {_row.get('raw_best')}  "
                               f"steps {_row.get('steps')}  decision_s {_row.get('decision_s')}  "
                               f"{_row.get('error', '')}", flush=True)
                         (WORKING_DIR / "local_scores.json").write_text(      # after every game: a crash keeps what was played
                             json.dumps(SCORE_ROWS, indent=1, default=str))
         finally:
             os.chdir(_cwd)
+            globals().update(locals().get("_arm_base") or {})     # the serve cell sees the switches as built
     except Exception:
         import traceback
         traceback.print_exc()
@@ -226,7 +268,8 @@ TABLE = '''if SCORE_ROWS:
         import pandas as pd
 
         _table = pd.DataFrame([{
-            "agent": r["agent_kind"], "game": r["game"], "repeat": r.get("repeat", 0),
+            "agent": r["agent_kind"] + (f" / {r['arm']}" if r.get("arm") else ""), "game": r["game"],
+            "repeat": r.get("repeat", 0),
             "score": r.get("score") or 0.0, "raw best": r.get("raw_best"),
             "final state": (r.get("reading") or {}).get("state"), "decisions": r.get("steps"),
             "late replies": sum(n for k, n in (r.get("lag") or {}).items() if k != "1"),

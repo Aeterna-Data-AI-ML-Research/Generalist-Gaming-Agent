@@ -240,7 +240,8 @@ class SelectiveAgent(MotionAgent):
         return bool(steer and threats and not precise)
 
     def _actor_input(self,frame,current,recent,obs,prompt):
-        if not self._direction_game(getattr(obs,'info',None) or {}):
+        # MOTION_CUES is read here, at call time (our change), so that a run can compare on and off
+        if not MOTION_CUES or not self._direction_game(getattr(obs,'info',None) or {}):
             return [current],prompt
         return super()._actor_input(frame,current,recent,obs,prompt)
 '''
@@ -270,8 +271,8 @@ MOTION_CUES = Lever(
          "        return [(t, self._view(Image.open(io.BytesIO(j)).convert('RGB'))) for t, j in chosen + [now]]\n"
          + _MOTION_CLASSES),
         ("MODEL_AGENT = QwenAgent   # any agent with step(obs, tools), last_action, thought_s\n",
-         "MODEL_AGENT = SelectiveAgent if MOTION_CUES else QwenAgent   # any agent with step(obs, tools), "
-         "last_action, thought_s\n"),
+         "MODEL_AGENT = SelectiveAgent   # with MOTION_CUES off it acts as QwenAgent; any agent with "
+         "step(obs, tools), last_action, thought_s\n"),
     ],
 )
 
@@ -295,8 +296,95 @@ DICT_POINTS = Lever(
     ],
 )
 
-LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS)}
-DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points"]     # what the submission notebook is built with
+CTL_RESUME = Lever(
+    name="ctl_resume",
+    switch="CTL_RESUME",
+    who="flexonafft",
+    source="https://www.kaggle.com/code/flexonafft/qwen-you-have-10-minutes-gga",
+    summary="Controllers: one stopped by a 'scene change' that was only a flash (a hit, an explosion) is "
+            "switched back on when the earlier playfield returns within 3 s, instead of waiting for the coach.",
+    edits=[
+        _switches(
+            "\n# ---- lever: controller resume after a flash (flexonafft) ---------------------------------------------\n"
+            "CTL_RESUME = True        # a controller stopped by a scene change resumes if the playfield comes back\n"
+            "CTL_RESUME_MAX = 2       # ... at most this many times a game (the author's value)\n"),
+        ("        self.notes = ''\n"
+         "        self.big_before = None\n",
+         "        self.notes = ''\n"
+         "        self.flash, self.resumes = None, 0\n"
+         "        self.big_before = None\n"),
+        ("        self.prev_small = small\n",
+         "        before = self.prev_small\n"
+         "        self.prev_small = small\n"),
+        ("        # The coach's controller plays every grid point between model replies (variant C).\n"
+         "        if self.ctl is not None and self.ctl.on:\n"
+         "            res = self._ctl_step(frame, el, delta, refused, W, H, skey)\n"
+         "            if res is not None:\n"
+         "                return res\n",
+         "        # lever ctl_resume (flexonafft): the playfield came back after a flash -> the stopped controller resumes\n"
+         "        blocked = CTL_RESUME and (refused or (getattr(obs, 'last_action', None) or {}).get('dropped') or self.turn_hold\n"
+         "                   or coach_reads_menu(self.notes) or re.search(r'(?im)^SCREEN:.*(?:game over|defeat|restart)', self.notes))\n"
+         "        if CTL_RESUME and self.flash is not None:\n"
+         "            saved, reference, stopped, hits = self.flash\n"
+         "            self.flash = None\n"
+         "            if (saved is self.ctl and not saved.on and not blocked and el - stopped <= 3\n"
+         "                    and el - saved.renewed < CTL_MAX_S):\n"
+         "                hits = hits + 1 if float(np.abs(small - reference).mean()) < 0.04 else 0\n"
+         "                if hits >= 2 and el - stopped >= 0.4 and delta <= BIG_CHANGE:\n"
+         "                    saved.on, saved.still, saved.last_t = True, 0, float('-inf')\n"
+         "                    self.resumes += 1\n"
+         "                    self.ctl_events.append(f'playfield returned at {el:.1f}s')\n"
+         "                else:\n"
+         "                    self.flash = (saved, reference, stopped, hits)\n"
+         "        # The coach's controller plays every grid point between model replies (variant C).\n"
+         "        if self.ctl is not None and self.ctl.on:\n"
+         "            res = self._ctl_step(frame, el, delta, refused, W, H, skey)\n"
+         "            if CTL_RESUME:\n"
+         "                if (not self.ctl or self.ctl.on or self.ctl.stopped != 'scene change'):\n"
+         "                    self.flash = None\n"
+         "                elif (before is not None and self.ctl.n >= 5 and not self.ctl.errors\n"
+         "                      and not blocked and self.resumes < CTL_RESUME_MAX and el - self.ctl.last_t <= 2):\n"
+         "                    self.flash = (self.ctl, before, el, 0)\n"
+         "            if res is not None:\n"
+         "                return res\n"),
+    ],
+)
+
+CODE_UNLABELLED = Lever(
+    name="code_unlabelled",
+    switch="CODE_UNLABELLED",
+    who="wangtonghe",
+    source="https://www.kaggle.com/code/wangtonghe/gga-flashnext-v8",
+    summary="Controllers: a controller the coach writes without the 'CODE:' label in front is used. The base "
+            "drops it without telling the coach; in one game we traced that cost all 17 controllers of the game. "
+            "The repair is wangtonghe's idea (`_team_recover_code`); this is our own, smaller change at the parser.",
+    edits=[
+        _switches(
+            "\n# ---- lever: controllers written without the CODE: label (after wangtonghe) -------------------------\n"
+            "CODE_UNLABELLED = True   # use a ```python controller even when the coach left out 'CODE:' before it\n"),
+        ("        m = re.search(r'(?im)^[ \\t*#]*CODE[ \\t*]*:', out)\n"
+         "        if not m:\n"
+         "            return\n"
+         "        rest = out[m.end():]\n",
+         "        m = re.search(r'(?im)^[ \\t*#]*CODE[ \\t*]*:', out)\n"
+         "        if m:\n"
+         "            rest = out[m.end():]\n"
+         "        else:\n"
+         "            # No label. The coach sometimes writes the controller straight after ACT; it then believes the\n"
+         "            # controller runs. Take the code block that holds 'def control' (the fence before it, if any).\n"
+         "            at = out.find('def control') if CODE_UNLABELLED else -1\n"
+         "            if at < 0:\n"
+         "                return\n"
+         "            fence = out.rfind('```', 0, at)\n"
+         "            rest = out[fence if fence >= 0 else at:]\n"
+         "            self.ctl_events.append(f'unlabelled code at {self.last_elapsed:.1f}s')\n"),
+    ],
+)
+
+LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED)}
+# What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
+# log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
+DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled"]
 
 
 def apply(cells: list, names: list) -> list:

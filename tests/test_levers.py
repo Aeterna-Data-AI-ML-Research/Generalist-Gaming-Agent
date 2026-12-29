@@ -79,3 +79,30 @@ def test_serve_cell_is_never_touched():
     serve = "".join(cells[-1]["source"])
     levers.apply(cells, list(levers.LEVERS))
     assert "".join(cells[-1]["source"]) == serve
+
+
+def _unlabelled_pick(switch_on: bool):
+    """The lever's own replacement text, wrapped as a function (none of the base's code runs here)."""
+    import re
+    import textwrap
+    import types
+    _, new = levers.LEVERS["code_unlabelled"].edits[1]
+    src = "def pick(self, out):\n" + textwrap.indent(textwrap.dedent(new), "    ") + "    return rest\n"
+    env = {"re": re, "CODE_UNLABELLED": switch_on}
+    exec(src, env)
+    agent = types.SimpleNamespace(ctl_events=[], last_elapsed=12.0)
+    return agent, lambda out: env["pick"](agent, out)
+
+
+def test_code_unlabelled_takes_a_controller_written_without_the_label():
+    code = "```python\ndef control(s):\n    return 'hold d'\n```"
+    agent, pick = _unlabelled_pick(True)
+    assert pick("SCREEN: x\nACT: hold d\nCODE: keep") == " keep", "a labelled reply is read as before"
+    assert not agent.ctl_events
+    rest = pick("SCREEN: x\nMODE: live\nACT: hold d\n" + code)
+    assert rest.startswith("```python\ndef control(s):") and agent.ctl_events == ["unlabelled code at 12.0s"]
+    assert pick("ACT: hold d\ndef control(s):\n    return ''").startswith("def control(s):")
+    assert pick("SCREEN: x\nACT: hold d") is None, "no label and no controller: nothing to do"
+    agent, pick = _unlabelled_pick(False)
+    assert pick("ACT: hold d\n" + code) is None and not agent.ctl_events, "switched off, the base's behaviour"
+

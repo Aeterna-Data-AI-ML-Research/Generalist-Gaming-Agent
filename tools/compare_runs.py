@@ -24,11 +24,17 @@ from pathlib import Path
 
 
 def load(path: str | Path, agent: str | None = None) -> list[dict]:
-    """Rows of one run, optionally only those played by ``agent`` (the ``agent_kind`` column)."""
+    """Rows of one run, optionally only those played by ``agent`` (the ``agent_kind`` column).
+
+    ``path#arm`` keeps only the rows of one arm of an A/B run (the ``arm`` column).
+    """
+    path, _, arm = str(path).partition("#")
     data = json.loads(Path(path).read_text())
     rows = data if isinstance(data, list) else [data]
     if agent is not None:
         rows = [r for r in rows if r.get("agent_kind", agent) == agent]
+    if arm:
+        rows = [r for r in rows if r.get("arm") == arm]
     return [{"game": r["game"], "repeat": int(r.get("repeat", 0)), "score": float(r.get("score") or 0.0)}
             for r in rows]
 
@@ -112,7 +118,7 @@ def report(named: dict[str, dict], markdown: bool = False) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("runs", nargs="+", metavar="NAME=PATH", help="the first run is the baseline")
+    ap.add_argument("runs", nargs="+", metavar="NAME=PATH", help="the first run is the baseline; PATH#arm picks one arm of an A/B run")
     ap.add_argument("--agent", default=None, help='only rows played by this agent kind, e.g. "model"')
     ap.add_argument("--markdown", action="store_true")
     args = ap.parse_args()

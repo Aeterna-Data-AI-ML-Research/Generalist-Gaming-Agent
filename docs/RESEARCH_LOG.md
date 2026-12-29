@@ -220,3 +220,145 @@ It ran cleanly: no agent exceptions and no refused actions in twelve games; late
 - Three public variants have now been measured against the base (run B, run C, run W), covering most of the levers in the ten highest-scoring public notebooks. None moves the sample games. This supports night 1's conclusion: the public stack's score is limited by skill within an attempt, which none of these levers addresses.
 - GPU use today: about 4.4 hours (two runs of 2.2 h), plus the submission notebook's own run.
 
+## Day 2, second part (2026-12-29, 08:00 to 11:00 UTC): a fair A/B, and why controllers stop
+
+### Why
+
+The owner asked for research to continue until 13:00 local time, aiming at the leaderboard. F17 left two things open: whether the levers do anything once the day is held constant, and why some Asteroid Capitalist passes score twice as much as others. Those passes were the ones a coach-written controller played almost alone.
+
+### Questions
+
+1. With base and levers alternating inside one session, do they differ on Asteroid Capitalist or Off Line?
+2. How much of a game does a coach-written controller play, what stops it, and does the score follow the time it plays?
+3. Does resuming a controller after a brief flash (flexonafft's change; a top-40 team describes the same idea on the forum) raise the share of the game a controller plays?
+
+### Protocol (written before any result)
+
+- **Same-session A/B.** The scoring cell now alternates arms by repeat within one notebook run (`SCORE_ARMS`), so both arms share the machine, the day and the model server. The lever switches are read at call time, so one agent object plays both arms.
+- **Games:** Asteroid Capitalist and Off Line only, 10 minutes each. Blarglike sits at zero and Cavebots ranges from 0.3 to 0.9, so neither can show a difference in two passes.
+- **Run A2** (`gga-research-a` v2): arms `base` (all four levers off) and `levers` (all on), order base, levers, base, levers.
+- **Run B3** (`gga-research-b` v3): arms `levers` and `resume` (levers plus `ctl_resume`, with its cap raised from the author's 2 resumes a game to 6, to make any effect easier to see), same order pattern.
+- **Trace.** Each `model` game now saves the coach's replies, the controller events (start, stop and why, reject, resume) and the timeline of who was playing (controller, actor, turn, unstick) to `coach_trace.json`. This wraps two methods of the agent class in ordinary runs only.
+- **Measures:** score per pass, as before; and, new, the share of decisions made by a controller and the number and causes of controller stops. The share is a count over about 3,000 decisions a game, so it is far less noisy than the score.
+- **Decision rule for scores:** unchanged, and with two passes an arm it will almost certainly say "no evidence". The run is worth doing for the trace and the controller share; a score difference would only be a reason to repeat.
+- **What would count for question 3:** the controller's share of decisions is higher in every `resume` pass than in every `levers` pass of the same game, and the trace shows resumes happening.
+
+### Runs
+
+| Run | What | Started (UTC) | State | Result |
+|---|---|---|---|---|
+| `gga-submission` v4 | Base + four levers, `router` and `model`, 1 pass each | 07:50 | complete 09:15, 84 min | `router` 1.000, 1.000, 0.992, 1.000; `model` Off Line 0.059, Blarglike 0.001, Cavebots 0.343, Asteroid Capitalist 0.299 (mean 0.176) |
+| `gga-research-a` v2 (run A2) | A/B: base against levers, 2 games, 4 passes | 08:02 | complete 09:34, 92 min | F20, F21 |
+| `gga-research-b` v3 (run B3) | A/B: levers against levers + controller resume, 2 games, 4 passes | 09:17 | ended 09:42 without playing a game | F22 |
+| `gga-research-a` v3 (run A3) | Levers + `code_unlabelled`, Asteroid Capitalist and Cavebots, 3-minute games, 6 passes | 09:39 | complete 10:27, 48 min | F23 |
+| `gga-research-b` v4 (run B4) | Trace only: levers + `code_unlabelled`, Blarglike and Cavebots, 10-minute games, 2 passes | not started | Kaggle refused 13 uploads between 09:44 and 10:01 ("Maximum batch GPU session count of 2 reached") although only run A3 of ours was running; after 10:01 it could not have finished in today's window | Open: next step |
+
+### What the competition forum adds (read 2026-12-29; other participants' reports, not our measurements)
+
+- **Copies do not reproduce shown scores.** diegom@rtin's team: an unchanged copy of the 0.399/0.415 notebook scored 0.319 and 0.389; one of their own variants scored 0.395, 0.367 and 0.332 in three identical submissions. evgendvorkin: four copies of the 0.429 stack scored 0.385, 0.354, 0.384, 0.357. Planto: identical code 0.406 and 0.371. Their estimate of single-submission noise is 0.02 to 0.04, matching ours (F14).
+- **Two ideas that cost score on the leaderboard** (diegom@rtin): pixel reflexes that override the model (0.305 against about 0.36), and a game-over detector with a scripted restart (0.227 and 0.219). The second is the candidate we dropped on night 1 without a GPU run.
+- **Specialised solvers do not transfer.** evgendvorkin raised a local ten-game score from 64% to 82% with solvers for more games and saw the public score fall slightly.
+- **The one documented gain is about controllers.** Planto (40th) reports seven submissions between 0.392 and 0.406, plus 0.371, 0.380 and 0.348, from a game-agnostic supervisor whose parts include: resuming a controller after a brief flash, a record of what each coach-written controller earned with a way back to the best earlier one, and a floor on the coach's thinking budget because a low one cut controller code off. A mean near 0.39 against about 0.36 is the only mean-against-mean gap anyone reports. It agrees with F17: the passes where a controller played alone scored highest.
+- **A larger local instrument exists.** teddybrown414 published a practice pack of 14 open-licence browser games with score readers in the harness's own format (a later copy by dabblingfrancis fixes six of them). Arizal Muluk reports that on its 11 playable games the base scores 0.360 and its ancestor 0.399, the same order and about the same gap as on the leaderboard, with single games pointing the wrong way. It needs about 2.3 GPU hours a pass at 10 minutes a game. We have not used it: it is third-party code and data, and adding it is the owner's decision.
+- **The hosts' site** (generalistgaming.org) reports that people score about 70% on the benchmark, against a strong baseline. The public stack's 0.14 on hidden games is far below that.
+
+### Findings of the second part
+
+**F19. The notebook that would be submitted runs cleanly with the levers on, and the motion cue does fire** (`gga-submission` v4, 84 minutes, no agent exception, placeholder `submission.parquet` written).
+
+- **Scripted solvers are untouched.** `router` scores 1.000, 1.000, 0.992 and 1.000, the same as version 3. The levers only change the general agent, as intended.
+- **General agent, one pass:** Off Line 0.059 (raw 46), Blarglike 0.001, Cavebots 0.343, Asteroid Capitalist 0.299 (raw 1,720). All four are inside the ranges of F15.
+- **Motion cue on Off Line.** The actor was called 593 times; 493 of those calls carried the motion-trail image and the older frame, 85 were judged a static screen, 14 had too little movement. So the cue was shown in 83% of actor calls and Off Line still ended on 46; it ends on 46 or 47 in 9 of now 14 passes. This settles the open half of F18: the cue fires, and it does not help this game.
+- **Coach workload, from the stack's own counters.** Per game the coach was called 39, 55, 35 and 57 times and was busy for 572, 495, 581 and 360 of the 600 seconds. On Off Line and Cavebots a reply therefore takes about 15 seconds. In 6 of 39 calls on Off Line and 10 of 35 on Cavebots the coach ran out of its 2,000-token thinking allowance before answering, and the reply was produced by a second call without thinking. On Asteroid Capitalist that happened once in 57 calls.
+
+**F20. With the day held constant, the levers still do not differ from the base** (run A2; one session, arms alternating base, levers, base, levers).
+
+| Game | Base, 2 passes | Levers, 2 passes | Verdict |
+|---|---|---|---|
+| Asteroid Capitalist | 0.189, 0.201 | 0.306, 0.184 | no evidence |
+| Off Line | 0.059, 0.060 | 0.059, 0.058 | no evidence |
+
+- No agent exception and no refused action in any of the eight games.
+- With two passes an arm this could only have shown a large effect, as the protocol said. It shows none.
+
+**F21. The coach trace: controllers already play most of each game, and one whole game lost every controller to a missing label** (run A2, eight games).
+
+| Game, pass (arm) | Score | Controller's share of game time | Distinct controllers the coach wrote | Best value first reached in minute |
+|---|---|---|---|---|
+| Asteroid Capitalist 0 (base) | 0.189 | 0% | 17 written, none started | 3 |
+| Asteroid Capitalist 1 (levers) | 0.306 | 95% | 20 | 4 |
+| Asteroid Capitalist 2 (base) | 0.201 | 89% | 13 | 9 |
+| Asteroid Capitalist 3 (levers) | 0.184 | 77% | 20 | 10 |
+| Off Line 0 (base) | 0.059 | 77% | 19 | 3 |
+| Off Line 1 (levers) | 0.059 | 71% | 20 | 1 |
+| Off Line 2 (base) | 0.060 | 72% | 24 | 9 |
+| Off Line 3 (levers) | 0.058 | 81% | 24 | 3 |
+
+- **Controllers are not short of playing time.** In seven of eight games a coach-written controller made 71% to 95% of the decisions. The score does not follow that share: 0.184 at 77%, 0.201 at 89%, 0.306 at 95%, and 0.189 with no controller at all. This weakens F17: the link there rested on the number of decisions, which also counts controller-played games that scored low.
+- **Nothing was stopped by a "scene change".** The stops recorded in eight games are "frozen screen" (16), "no command for five seconds" (19) and "the coach said none" (7). `ctl_resume` only acts after a scene-change stop, so on these two games it has nothing to resume. Run B3 was already playing when this was read; it should show no resumes, which makes it a second measurement of the same configuration, not a test of the lever.
+- **The coach rewrites its controller about every 20 seconds.** It wrote 13 to 24 different controllers a game, a new one at a median of 15 to 22 seconds. The best value was reached in the first four minutes in five of eight games and was not beaten afterwards.
+- **On Off Line the controllers play and lose.** The game scores time spent on the line, a hit ends the life and the count starts again. In the pass we read in full, the coach's later controllers dodge and collect, die at 11 to 14, and the 45 from an early life stays the best. More controller time cannot fix that; better dodging at five decisions a second would.
+- **A defect in the stack: a controller without the `CODE:` label is dropped without a word.** In Asteroid Capitalist pass 0 the coach wrote a controller in 17 of its 32 replies, each as a Python block straight after the `ACT:` line, never with `CODE:` in front. The parser looks for that label, finds none and returns, with no event and no note to the coach. The coach's replies show it believed the controller was running ("player detection works"). The actor played the whole game alone (983 decisions instead of about 2,700). In the other seven games all 182 controller replies carried the label. The same parser lines are in all ten public notebooks we surveyed. One of them, wangtonghe's, repairs the reply before it reaches the parser (`_team_recover_code`); the other nine, the base included, do not.
+- **How often.** One game in eight here. Across all 18 `model` passes of Asteroid Capitalist so far, three have about 900 to 1,100 decisions, the signature of an actor-only game (the two earlier ones were not traced, so their cause is not confirmed).
+- **What it costs is not measured.** Actor-only Asteroid passes scored 0.19 to 0.23, inside the range of controller-played ones (0.15 to 0.42). The case for the fix is that the stack is not doing what it and the coach intend, and that on a hidden fast game an actor replying about twice a second is the weaker player by design.
+
+**F22. Run B3 never played: on that machine the model took far too long to load** (`gga-research-b` v3).
+
+- **What happened.** The model server began loading weights 3 minutes after the notebook started. Eight minutes later it had read 3 of 38 weight files, each taking about 3 minutes. Our scoring section waits 20 minutes for the server, found it still starting, printed "model scoring skipped" and let the notebook finish. No game was played and nothing was scored.
+- **How unusual.** In our seven other runs the same load took 176 to 403 seconds for all 38 files. This one was on course for close to two hours. Nothing differs between the notebooks at that point; the difference is the machine or its storage.
+- **Why it matters for a submission.** The stack starts serving 13.5 minutes after start whether the model is ready or not, because the competition allows 15. Until the model is up, the general agent sends a fixed cycle of probe inputs. If a scoring run landed on a machine like this one, the first nine or ten games would be played that way. The scripted sample games would not be affected. We have seen this once in eight starts and cannot say how often the scoring machines do it; it is one more source of the spread between identical submissions.
+- **The question B3 was for is answered by F21 instead:** with no scene-change stops in eight traced games, `ctl_resume` has nothing to act on in these two games. The run is not repeated today. Whether the lever does anything needs a game where controllers are stopped by scene changes, which the trace can now find.
+
+### A third run, added after F21: a fix for the missing label
+
+- **Lever `code_unlabelled`** (`tools/levers.py`, switch `CODE_UNLABELLED`, not in the notebook's default set; the idea is wangtonghe's, the code is ours and smaller): when a coach reply has no `CODE:` label but contains `def control`, the code block holding it is passed to the same compile, trial and start path as a labelled one. Switched off, the base's behaviour.
+- **Check without a GPU:** the lever's replacement text, run on the 17 real replies of that game, hands a complete code block to the next step in 13. The other four replies were cut off in mid-code by the reply length limit; those go to the existing "controller rejected" path, which tells the coach.
+- **Run A3, protocol written before any result:** the four levers plus `code_unlabelled`, `model` only, Asteroid Capitalist and Cavebots, games of 3 minutes instead of 10, six passes, trace on. Short games because the question is not the score but how often the label is missing and whether a controller then starts; the coach's first controller arrives 20 to 50 seconds into a game.
+- **What would count:** every game in which the trace shows an "unlabelled code" event also shows a controller start (or a reject with a reason). No agent exception in any game. If no game has the event, the run only says the fix does no harm and that the event is rarer than one game in eight.
+- **Scores from this run are not comparable** with the 10-minute runs and will not be compared.
+
+### A fourth run, on the slot B3 left free: a trace of the two games not yet traced
+
+- **Run B4, protocol written before any result:** the four levers plus `code_unlabelled`, `model` only, Blarglike and Cavebots, 10 minutes a game, two passes, trace on. No arms and no comparison.
+- **Questions:** who plays these two games (controller, actor or turn mode), and what do the coach's replies show about why Blarglike stays at 0.001 to 0.003 while a script scores 1.0 on it?
+- **Why this and not a repeat of B3:** the trace has been the one instrument today that produced something we can act on, and it has only been pointed at two of the four games.
+
+**F23. The fix for the missing label does what it should, and the label is missing more often than F21 suggested** (run A3: 12 games of 3 minutes, the fix switched on).
+
+| Asteroid Capitalist game | Coach replies with a controller | Of those, without the label | What the agent did with the unlabelled ones | Controller's share of the game |
+|---|---|---|---|---|
+| 0 | 12 | 0 | | 89% |
+| 1 | 13 | 13 | 11 started, 2 rejected ("type is not allowed") | 97% |
+| 2 | 9 | 9 | 8 started, 1 renewed the running controller | 94% |
+| 3 | 9 | 0 | | 17% |
+| 4 | 7 | 0 | | 92% |
+| 5 | 8 | 8 | 8 started | 23% |
+
+- **It is all or nothing within a game.** In games 1, 2 and 5 every controller reply lacked the label, from the first reply to the last; in the other three every one had it. The first reply sets the pattern and the conversation repeats it. Later replies in those games still wrote `CODE: keep` with the label.
+- **All 30 unlabelled controllers were taken up.** 27 started a controller, 2 were rejected by the existing checks with the reason passed to the coach, 1 was the same code as the running controller. Under the base, all three games would have been played by the actor alone.
+- **Nothing broke.** No agent exception, no action error and no driver error in the 12 games. On Cavebots the coach wrote a controller in one game of six, with the label.
+- **How often, all traces together.** In 4 of 10 traced Asteroid Capitalist games the coach left the label off for the whole game (1 of 4 in run A2, 3 of 6 here). In 0 of 4 Off Line games and 0 of 6 Cavebots games. Ten games is few: the true rate on this game could be anywhere from about one in eight to three in four.
+- **What it is worth in score is still not measured.** The 3-minute scores of this run are not comparable with anything else. In the 10-minute runs, the three actor-only passes of this game scored 0.19 to 0.23 (mean 0.20; two of the three are inferred from their decision counts) and the other fifteen 0.15 to 0.42 (mean 0.25); the ranges overlap.
+- **Decision.** `code_unlabelled` joins the notebook's default set. Reasons: the failure is real and frequent on one of two games where the coach writes controllers, the repair is about a dozen lines behind a switch, and the check found no cost. It is credited to wangtonghe, whose notebook had the repair first.
+
+### Answers to the questions of the second part
+
+1. **Base against levers with the day held constant:** no difference (F20).
+2. **How much of a game controllers play and what stops them:** 71% to 95% in seven of eight games; stopped by frozen screens, by returning no command for five seconds and by the coach, never by a scene change in these two games. The score does not follow the controller's share (F21). In one of eight games, and in three of six in the next run, no controller ran because of a missing label (F21, F23).
+3. **Controller resume after a flash:** not answered. The run never played (F22), and the trace says the lever has nothing to act on in these two games.
+
+### State at the end of the second part (2026-12-29, 11:00 UTC)
+
+- **Nothing was submitted.** The public score is still 0.357 from version 3.
+- **The repository's notebook** is the base plus five levers: the four of the morning and `code_unlabelled`. It has not been uploaded as a version of `gga-submission`; version 4 on Kaggle has the four.
+- **GPU used today:** about 8.5 hours (C 2.2, W 2.2, version 4 1.4, A2 1.5, B3 0.4, A3 0.8). With night 1 (about 6), about 14.5 hours this week.
+- **New tooling:** arms that alternate inside one session (`SCORE_ARMS`), the coach trace (`SCORE_TRACE`, `tools/trace_report.py`), one arm of a run in `tools/compare_runs.py` (`PATH#arm`).
+
+### Next steps, in order of expected value
+
+1. **Trace the other two sample games** (run B4, not started today). Blarglike scores 0.001 to 0.003 under the model and 1.0 under a script; the trace found a silent failure on the first game it was pointed at, so the same look at a turn-based game is the cheapest next thing.
+2. **Keep the best controller.** The coach rewrites its controller every 15 to 22 seconds and the best value comes early in most games (F21). A top-40 team reports a gain from recording what each controller earned and returning to the best one. The coach's own `SCORE:` line gives the number to record. This is the one change with outside evidence behind it and a mechanism our trace supports.
+3. **A wider instrument.** Four games, of which one sits at zero and one at the floor, cannot show a gain of the size anyone reports. The practice pack of 14 scorable games (forum notes above) would. It is third-party data and code and has not been downloaded.
+4. **`ctl_resume`** needs a game where controllers are stopped by scene changes; the trace on more games will show whether there is one.
+5. **The slow model load of F22** needs a count: how often it happens and what the public stack scores when it does.
+
