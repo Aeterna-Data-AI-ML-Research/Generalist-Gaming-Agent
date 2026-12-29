@@ -30,14 +30,16 @@ All local, on the competition's public harness (v0.1.3-266, agent API 1.3), on a
 - **The Asteroid Capitalist solver is sensitive to late replies**: 1.00 with 1 late reply, 0.73 with 156 (other work was running on the laptop). One run each way, so this is the likely cause, not a proven one.
 - These four games are 4 of the 16 on the public leaderboard, so each tenth of a point on one of them is worth about 0.006 there. They are not on the private leaderboard.
 
-On Kaggle's RTX Pro 6000 machine, in the submission notebook's own scoring section (one run each, 10 minutes a game):
+On Kaggle's RTX Pro 6000 machine, in the notebooks' own scoring section (10 minutes a game):
 
 | Agent | Off Line | Blarglike | Cavebots | Asteroid Capitalist | Mean |
 |---|---|---|---|---|---|
 | The public scripted solvers | 1.00 | 1.00 | 0.99 | 1.00 | 1.00 |
-| The public model agent (Qwen3.8-Flash-Next), solvers bypassed | 0.06 | 0.00 | 0.30 | 0.19 | 0.14 |
+| The public model agent (Qwen3.8-Flash-Next), solvers bypassed, mean of 4 passes | 0.07 | 0.00 | 0.59 (0.30 to 0.89) | 0.21 | 0.22 |
+| Random input (laptop, 3 passes), for scale | 0.05 | 0.00 | 0.34 (0.20 to 0.46) | 0.06 | 0.11 |
 
-- **The model agent's score stops rising within the first three minutes of every game.** It stalls or dies and does not recover; the missing score is not slow accumulation.
+- **The model agent is clearly above random input on one of the four games** (Asteroid Capitalist). It plays many short attempts at the same low skill; it is not stuck.
+- **Identical passes differ a lot**: the four-game mean has a standard deviation of about 0.06, mostly from Cavebots. A public variant we tested ("B2 + looks") was not better than the base.
 - The private leaderboard has none of the scripted games, so the second row is the one that matters. See the [research log](docs/RESEARCH_LOG.md).
 
 Things we measured about the harness that change how an agent should be built ([docs/HARNESS_FACTS.md](docs/HARNESS_FACTS.md)):

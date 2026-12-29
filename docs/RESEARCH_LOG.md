@@ -47,8 +47,8 @@ Every public result is a leaderboard read with a standard deviation of about 0.0
 | `gga-submission` v3 | Base, `router` and `model`, 1 pass each | 19:45 | finished 21:09; submitted 21:12 (ref 60630409) | F5 to F8 |
 | `gga-research-a` v1 | Arm A | 21:13 | finished 23:24 | F9 to F11 |
 | `gga-research-b` v1 | Arm B | about 23:00 | finished 23:21 with no scores: this base starts its model server only in a competition rerun (`FULL_COMMIT = False`), which I had not checked. 20 GPU-minutes lost; the builder now refuses such a base unless patched. | |
-| `gga-research-b` v2 | Arm B, with the model server switched on | 23:27 | running | |
-| local, `runs/night1/random_s*` | Random-input agent, 3 passes | 23:35 | running | |
+| `gga-research-b` v2 | Arm B, with the model server switched on | 23:27 | finished 01:40 | F13 |
+| local, `runs/night1/random_s*` | Random-input agent, 3 passes | 23:35 | finished 01:40 | F12 |
 | `gga-local-scoring` v1 | Reader self-test and the starter policy, CPU | 19:34 | finished 20:42 | F1, F2 |
 | local, `runs/night1` | Solvers on Cavebots x3 and Asteroid Capitalist x2, recorded | 20:13 | finished 21:04 | F3, F4 |
 
@@ -105,3 +105,51 @@ The mean over the four games moves by 0.06 to 0.07 between identical passes, alm
 - Time on game-over screens was 8 to 28% of a game. Halving it would add one or two attempts of the same quality, which cannot move the best-of-attempts score by much.
 
 **Decision on candidate C (faster restart probes): dropped without a GPU run.** The recordings do not support the premise that restart delay is where the score is lost, and the expected effect is far below what F9 says we can detect. What limits the score is skill within an attempt: holding a line, finding an exit, surviving a wave.
+
+**F12. A random-input agent scores about half of what the model agent scores, and on two of the four games the model agent is at or barely above it.** `agents/random_agent.py` looks at nothing and draws a random key hold, tap or click every decision. Three passes on the laptop, different seeds; the model agent's four passes are from Kaggle.
+
+| Game | Random input (range, 3 passes) | Base model agent (range, 4 passes) | Model agent clearly above random? |
+|---|---|---|---|
+| Asteroid Capitalist | 0.062 (0.049 to 0.076) | 0.208 (0.193 to 0.226) | Yes, about 3 times |
+| Off Line | 0.054 (0.051 to 0.058) | 0.074 (0.060 to 0.113) | Barely: the ranges are 0.002 apart |
+| Cavebots | 0.339 (0.197 to 0.460) | 0.592 (0.295 to 0.893) | No: the ranges overlap |
+| Blarglike | 0.000 (0.000 to 0.001) | 0.001 (0.001 to 0.002) | No: both at the floor |
+| Mean of the four | 0.114 | 0.219 | Not by the rule (gap 0.105, pooled sd 0.060) |
+
+On these four games the whole model stack, a 96 GB GPU and a vision-language model at every decision, buys about 0.10 over random key presses, and most of that is one game. If the hidden games behave like these, a good part of the roughly 0.15 the public stack scores on non-scripted games is what random input would score too. That has not been measured on the leaderboard by anyone, as far as the public notebooks show.
+
+Caveats: the random runs were on the laptop and the model runs on Kaggle (the game's clock is the harness's, so the games should behave alike, but it is a difference); three and four passes; four games.
+
+**F13. Arm B ("B2 + looks" from goodpjw2008's notebook, lab off) is not better than the base, and is lower on the one game that can tell.** Three passes each:
+
+| Game | Base, run A (range) | Arm B (range) | By the rule |
+|---|---|---|---|
+| Asteroid Capitalist | 0.214 (0.196 to 0.226) | 0.166 (0.155 to 0.188) | B lower |
+| Off Line | 0.078 (0.060 to 0.113) | 0.082 (0.059 to 0.120) | no evidence |
+| Cavebots | 0.691 (0.500 to 0.893) | 0.410 (0.323 to 0.552) | no evidence |
+| Blarglike | 0.001 (0.001 to 0.002) | 0.003 (0.002 to 0.003) | no evidence (floor) |
+| Mean of the four | 0.246 | 0.165 | no evidence (gap -0.081, pooled sd 0.049) |
+
+Arm B is shelved. This agrees with its authors' own conclusion from 68 leaderboard submissions. Known confound, as stated in the protocol: B's server allows 4 concurrent requests, the base 2.
+
+### Answers to tonight's questions
+
+1. **Baseline.** The public model agent scores about 0.22 on the four sample games with the scripts bypassed (0.14 to 0.31 per pass): Asteroid Capitalist 0.21, Off Line 0.07, Blarglike 0.00, Cavebots 0.3 to 0.9.
+2. **Noise.** The four-game mean has a standard deviation of 0.06 to 0.07 between identical passes. Only Asteroid Capitalist and Off Line are tight enough to compare on.
+3. **Failure modes.** Not stalls: many short attempts at the same low skill. It restarts quickly and dies the same way.
+4. **The candidate.** Not better; lower on Asteroid Capitalist. Shelved.
+5. **The solvers.** 1.00, 1.00, 0.99, 1.00 on Kaggle's GPU machine. They hold a quarter of the public score and none of the private one.
+
+### What this changes
+
+- **The measurement loop works and is the main asset.** A notebook run on Kaggle scores any agent variant on real competition games in about 45 minutes a pass, with recordings. Nobody else has published this.
+- **Four games, two of them usable, is too thin an instrument.** A variant needs to move Asteroid Capitalist or Off Line outside a range of 0.03 to 0.05, or the four-game mean by 0.12. More scored games are worth more than more ideas: readers for further browser games that we collect ourselves (allowed as public external data) would cut the noise and widen what "general" means.
+- **Tuning the public stack is a dead end at this resolution.** Its best variant is indistinguishable from its base, and its base is not far above random input. The private leaderboard will be decided by skill within an attempt on unseen games, which this stack mostly lacks.
+- **The cheapest real gains are probably in closed-loop control, not in prompting.** Off Line is "keep a square on a moving line": a few lines of control code at 5 Hz solve it (the scripted solver scores 3,449 against the agent's 47 to 94), yet the coach, which is allowed to write exactly such controllers, ends near random. Why its controllers fail there is the next thing to look at, and it needs the agent's notes and controller code saved with each run, which the notebook does not do yet.
+
+### Proposed next steps (none started)
+
+1. Save the coach's notes, controller sources and per-attempt outcomes into each run's output, then read what it tried on Off Line and Asteroid Capitalist.
+2. Add scored games: readers for a handful of open-licensed browser games of other kinds, checked the way the four were.
+3. Calibrate against the leaderboard once: a submission with the scripted solvers plus the random-input agent would show how much of the public 0.36 the model contributes. It costs one day's submission and needs the owner's go-ahead.
+4. GPU use so far: about 6 hours over four runs (submission run 1.4 h, A 2.2 h, B 0.3 h lost, B again 2.2 h).
