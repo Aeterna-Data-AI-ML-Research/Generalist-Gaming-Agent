@@ -2,7 +2,7 @@
 
 Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent): one offline agent plays 32 unfamiliar real-time browser games for 10 minutes each, from pixels, and is scored against human references.
 
-**Status (2026-12-29): early.** Two submissions have been made. The first was the unchanged public stack, to establish a baseline: 0.357 on the public leaderboard (rank 1,568 of 3,903 on 2026-12-29). The second, on 2026-12-29, is the same stack with the five changes described below; its score is pending and is expected to fall within submission noise of the first. What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook with five small switchable changes; four show no measurable effect and one repairs a failure we found by tracing the model's replies ([research log](docs/RESEARCH_LOG.md), F21 and F23). None has been shown to raise the score.
+**Status (2026-12-29): early.** Two submissions have been made. The first was the unchanged public stack, to establish a baseline: 0.357 on the public leaderboard (rank 1,568 of 3,903 on 2026-12-29). The second, on 2026-12-29, is the same stack with the five changes described below; it scored 0.362, within submission noise of the first. What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook with five small switchable changes; four show no measurable effect and one repairs a failure we found by tracing the model's replies ([research log](docs/RESEARCH_LOG.md), F21 and F23). None has been shown to raise the score.
 
 ## What is here
 

@@ -373,7 +373,7 @@ The owner asked for research to continue until 13:00 local time, aiming at the l
 |---|---|---|
 | Version 5 uploaded | 10:58 | complete 11:47, 47 min |
 | Version 5's own check | 11:47 | `router` 1.000, 1.000, 0.992, 1.000, no agent exception or action error. `model` rows skipped: the model server was still loading (F24) |
-| Version 5 submitted | 11:48 | ref 60663317, pending. No submissions left today |
+| Version 5 submitted | 11:48 | ref 60663317. **Public score 0.362** (read at 17:59 UTC). No submissions left today |
 
 **F24. The slow model load happened again, in version 5's own run.** The model server began loading at 11:00 UTC and had read 22 of 38 weight files after 35 minutes, about 95 seconds a file. When the four scripted games were done, 46 minutes after the notebook started, the server was still starting, so the scoring section skipped the `model` games and the notebook finished.
 
@@ -479,4 +479,4 @@ The outside figure (0.360 for the unchanged base on 11 games of the original pac
 - **Waiting for a go-ahead, in this order:**
   1. Run P2, the identical second pass, on the eight controller games of the practice pack (about 1.5 GPU hours).
   2. The `keep_best` on/off comparison on the same eight games.
-- **Submission 60663317:** still pending at 15:40 UTC, four hours after it was made.
+- **Submission 60663317: public score 0.362** (complete by 17:59 UTC). The first submission, the unchanged base, scored 0.357. The expectation written before submitting was 0.33 to 0.39. A difference of 0.005 is inside the spread of repeat submissions of one notebook (about 0.02 to 0.03), so this is one more read of the base's level and no evidence for or against the five levers.
