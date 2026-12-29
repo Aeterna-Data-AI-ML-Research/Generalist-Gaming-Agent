@@ -67,9 +67,19 @@ On the public leaderboard the four sample games are played by scripts, so the le
 
 ## What we measured
 
-**In progress (2026-12-29); no result yet.** Two runs were uploaded at 05:07 UTC and compare with night 1's run A (the base, four passes on the four sample games with the scripts bypassed) under the decision rule fixed that night:
+Two runs on Kaggle's RTX Pro 6000 on 2026-12-29, three passes each on the four sample games with the scripts bypassed, compared with the base's four passes from night 1 under the decision rule fixed that night. Full detail: `docs/RESEARCH_LOG.md`, day 2.
 
-- **Run C** (`gga-research-c`): the base with all four levers, three passes.
-- **Run W** (`gga-research-w`): wangtonghe's notebook (#8) as published, three passes, each starting with a blank agent so that its memory across games cannot carry a game's lessons into the next pass.
+| Game | Base (4 passes) | Run C: base + four levers (3) | Run W: wangtonghe's notebook (3) |
+|---|---|---|---|
+| Off Line | 0.074 (0.060 to 0.113) | 0.059 (0.059 to 0.060) | 0.062 (0.059 to 0.068) |
+| Blarglike | 0.001 (0.001 to 0.002) | 0.002 (0.001 to 0.003) | 0.003 (0.001 to 0.003) |
+| Cavebots | 0.592 (0.295 to 0.893) | 0.572 (0.442 to 0.775) | 0.454 (0.422 to 0.503) |
+| Asteroid Capitalist | 0.208 (0.193 to 0.226) | 0.317 (0.167 to 0.424) | 0.288 (0.200 to 0.373) |
+| Mean per pass | 0.219 (sd 0.072) | 0.237 (sd 0.069) | 0.202 (sd 0.012) |
 
-Until they finish, the four levers are unmeasured by us, and the copy of the submission notebook in this repository (built with them) has not been run. The version submitted on 2026-12-28 was the base without levers; `--levers none` rebuilds it. Results will be added here and to `docs/RESEARCH_LOG.md`.
+- **Neither differs from the base by the rule**: every game's ranges overlap, and the gaps between means (+0.018 for C, -0.017 for W) are a quarter of the spread between identical passes.
+- **Run C ran cleanly**: no agent exceptions, no refused actions, and 1,650 to 2,190 late replies a pass against the base's 2,150 to 2,480.
+- **Asteroid Capitalist was higher in four of the six passes of both runs** (0.29 to 0.42) than in any base pass (0.19 to 0.23). The two runs share no lever, and the base was run a day earlier, so this is as likely a day-to-day difference or chance as an effect of either. It needs a base run on the same day before it means anything.
+- **`motion_cues` showed nothing on the one sample game it applies to**: Off Line read 46, 47 and 46 points, the value the base and a random-input agent also land on. The run did not record how often the cue was actually shown; the lever now prints that count.
+
+**Decision.** The four levers stay in the submission notebook, switched on: the owner asked for the merge, they cost nothing we could measure, and each can be switched off. They are not an improvement we can show. wangtonghe's bundle is not taken. The expected public score is unchanged: about 0.33 to 0.39.

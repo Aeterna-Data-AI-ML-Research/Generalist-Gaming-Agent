@@ -185,5 +185,38 @@ The owner asked for the levers of the ten highest-scoring public notebooks (show
 
 | Run | What | Started (UTC) | State | Result |
 |---|---|---|---|---|
-| `gga-research-c` v1 | Base + four levers, `model`, 3 passes, recorded | uploaded 05:07; still queued at 05:19 | in progress | |
-| `gga-research-w` v1 | wangtonghe's notebook as published, `model`, 3 passes | uploaded 05:07; still queued at 05:19 | in progress | |
+| `gga-research-c` v1 | Base + four levers, `model`, 3 passes, recorded | uploaded 05:07; queued until about 05:25 | finished about 07:37 | F15, F17, F18 |
+| `gga-research-w` v1 | wangtonghe's notebook as published, `model`, 3 passes | uploaded 05:07; queued until about 05:25 | finished about 07:42 | F16, F17 |
+
+### Findings
+
+**F15. The base with the four levers is not distinguishable from the base** (run C against the four base passes of night 1).
+
+| Game | Base, per pass | Run C, per pass | Verdict |
+|---|---|---|---|
+| Off Line | 0.060, 0.113, 0.060, 0.064 | 0.059, 0.060, 0.059 | no evidence |
+| Blarglike | 0.001, 0.002, 0.001, 0.001 | 0.003, 0.001, 0.001 | no evidence |
+| Cavebots | 0.500, 0.893, 0.680, 0.295 | 0.498, 0.442, 0.775 | no evidence |
+| Asteroid Capitalist | 0.219, 0.226, 0.196, 0.193 | 0.167, 0.359, 0.424 | no evidence (ranges overlap) |
+| Mean over games | 0.195, 0.308, 0.234, 0.138 | 0.182, 0.216, 0.315 | gap +0.018, pooled sd 0.071: no evidence |
+
+It ran cleanly: no agent exceptions and no refused actions in twelve games; late replies per pass 2,160, 2,187 and 1,653 against the base's 2,480, 2,394 and 2,148. So the levers are safe on these games and unproven.
+
+**F16. wangtonghe's notebook is not distinguishable from the base either** (run W). Per pass: Off Line 0.068, 0.059, 0.060; Blarglike 0.001, 0.003, 0.003; Cavebots 0.437, 0.503, 0.422; Asteroid Capitalist 0.290, 0.200, 0.373; mean over games 0.199, 0.191, 0.215 (gap -0.017 against the base, pooled sd 0.056). No agent exceptions. Seventeen changes, a third more code, a different model file: no gain we can see. Not taken.
+
+**F17. Asteroid Capitalist is not as steady as night 1 made it look.** Four of today's six passes scored 0.29 to 0.42 (1,670 to 2,440 dollars), above every one of the base's four passes (0.19 to 0.23; 1,110 to 1,300 dollars). It happened in both runs, which share no lever. Three of those four passes had very few late replies (67 to 80 in about 2,880 decisions), meaning a coach-written controller played almost the whole game. Possible readings: the base's range from four passes was too narrow by chance; something differs from one day to the next on Kaggle; or both runs happen to help. Today's protocol named this confound in advance and cannot separate them. Consequence for the instrument: Asteroid Capitalist needs a spread of about 0.25, not 0.03, before a difference counts, unless base and candidate run on the same day.
+
+**F18. `motion_cues` showed nothing on Off Line, and we cannot say how often it fired.** Off Line is the only sample game its selector switches on for. Run C read 46, 47 and 46 points there. Across all runs so far Off Line reads 46 or 47 in eight of thirteen model passes, and random input reads 40 to 45: the agent is at a floor on this game that the cue did not lift. The run kept no count of how often the cue was shown, and request sizes in the server log do not settle it. The lever now prints that count at the start of the next game.
+
+### Answers
+
+1. **The four levers:** no difference from the base that we can detect, in either direction; they run cleanly.
+2. **The largest public bundle:** no difference either.
+3. **Clean run:** yes.
+
+### What this changes
+
+- The submission notebook is rebuilt with the four levers on, at the owner's request, and pushed as the next version of `gga-submission`. Its expected public score is the base's: 0.357 was one read of a stack that reads 0.33 to 0.39.
+- Three public variants have now been measured against the base (run B, run C, run W), covering most of the levers in the ten highest-scoring public notebooks. None moves the sample games. This supports night 1's conclusion: the public stack's score is limited by skill within an attempt, which none of these levers addresses.
+- GPU use today: about 4.4 hours (two runs of 2.2 h), plus the submission notebook's own run.
+

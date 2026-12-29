@@ -123,6 +123,8 @@ _MOTION_CLASSES = '''
 class HistoryAgent(QwenAgent):
     """Build all reference images using the CURRENT game-area crop. Always anchor on NOW."""
     def _new_game(self):
+        if getattr(self, 'motion_counts', None):       # added by us: a record of how often the cue was used
+            print('motion cues in the game just ended:', self.motion_counts, flush=True)
         super()._new_game()
         self.motion_counts = {}
 
