@@ -410,3 +410,49 @@ Four sample games cannot show a gain of the size anyone reports: under the model
 - **What one pass cannot say:** how much each game swings between identical passes. That needs a second pass, and decides how many passes a comparison needs.
 - **Outside figure to compare with, not a target:** another participant reports 0.360 for the unchanged base on the 11 playable games of the original pack.
 
+### Run P1, results (`gga-research-a` version 4, 12:28 to 15:03 UTC, 2.6 GPU hours)
+
+One pass, so every figure below is a single game. No comparison is drawn from it.
+
+| Game | Genre | Score | Raw best | Who played | Best score first reached |
+|---|---|---|---|---|---|
+| black_hole_square | Puzzle | 0.500 | 6 | actor, turn by turn | minute 9 |
+| g2048 | Puzzle | 0.407 | 3260 | controller 94% | minute 3 |
+| canvas_cruiser | Racing | 0.398 | 1.99 | controller 88% | minute 10 |
+| canvas_td | Tower defence | 0.396 | 198 | actor | minute 10 |
+| bounce_back | Action | 0.250 | 1001 | controller 79% | minute 2 (1000) |
+| a_dark_room | Incremental | 0.207 | 62 | controller 59% | minute 10 |
+| pulsegrid | Rhythm | 0.202 | 121442 | controller 43% | minute 10 |
+| puttlab | Sports | 0.200 | 2 | actor, turn by turn | minute 6 |
+| progress_knight | Simulation | 0.142 | 57 | actor | minute 10 |
+| zero_volt_x | Shooter | 0.137 | 2730 | controller 81% | minute 3 |
+| klondike | Card | 0.077 | 4 | actor, turn by turn | minute 10 |
+| elematter | Tower defence | 0.050 | 1 | actor | minute 6 |
+| space_huggers | Platformer | 0.048 | 124 | controller 73% | minute 3 |
+| radius_raid | Shooter | 0.011 | 430 | controller 89% | minute 10 |
+| **Mean of 14** | | **0.216** | | | |
+
+Answers to the three questions:
+
+1. **All 14 games loaded, played 10 minutes and reported a score.** 0 agent exceptions, 0 action errors, 0 driver errors, no reader lost. The model server was ready in time; the first game started 415 s after notebook start.
+2. **No game is stuck at zero or at the cap.** Scores run from 0.011 to 0.500, so all 14 can in principle show a gain or a loss. How much each swings between identical passes is not known yet (run P2).
+3. **The trace** is in F25 to F27.
+
+The outside figure (0.360 for the unchanged base on 11 games of the original pack) is not comparable: this is the corrected copy, all 14 games count, and it is one pass.
+
+### Findings
+
+- **F25. In four of the eight controller games the score stopped rising by minute 3.** g2048 (3260), zero_volt_x (2730), space_huggers (124) and bounce_back (1000, then +1) reached their final best in the first two or three minutes and gained nothing in the seven that followed. The coach's own notes show why in three of them: the game was lost and restarted, and the later attempts never got back to the first one's level (zero_volt_x: score 615 at 109 s, then "Score 0" in every sampled note from 152 s on; g2048: later runs at 264 to 2112 against a best of 3260; bounce_back: back at level 0 from 185 s). In these games the controller running during the best stretch was replaced and nothing as good was written again. This is what a "keep the best controller" change would act on.
+- **F26. Controllers are rewritten constantly in every controller game but one.** Controllers started in 10 minutes: bounce_back 35, space_huggers 34, radius_raid 31, canvas_cruiser 23, zero_volt_x 22, a_dark_room 19, pulsegrid 18, and g2048 3. g2048, the one game where a controller was left alone, has the highest score of the eight. One game is not evidence that leaving controllers alone helps; it is the reason to test it.
+- **F27. The missing `CODE:` label (F21) is not an Asteroid quirk, and the repair works here too.** The coach left the label out 10 times in pulsegrid and once in canvas_cruiser; the agent picked up all 11. Without `code_unlabelled`, pulsegrid would have lost 10 of its 18 controllers.
+- **Smaller observations, not followed up:**
+  - space_huggers had 3 "scene change" stops, the first game seen where `ctl_resume` has something to act on.
+  - zero_volt_x had 3 controllers rejected ("type is not allowed": the coach built a stand-in object with `type(...)`).
+  - Six games never got a controller: three turn-based ones (black_hole_square, klondike, puttlab) and three the actor played alone (canvas_td, elematter, progress_knight). Their mean (0.228) is no lower than the controller games' (0.207).
+  - In g2048 the coach described the board as "paused (dimmed)" in 76 of 91 replies. Not checked whether that is the game-over overlay or something our runner does.
+
+### Next
+
+- **Run P2:** the same notebook again, unchanged (`gga-research-a` version 5), to learn how much each game swings between identical passes. Protocol: nothing is compared with P1 beyond per-game difference and the difference of the two means. It decides how many passes a comparison of two agents needs.
+- **Then** the "keep the best controller" change as a lever with a switch, compared in alternating passes on the eight controller games.
+
