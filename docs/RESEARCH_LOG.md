@@ -160,3 +160,30 @@ Arm B is shelved. This agrees with its authors' own conclusion from 68 leaderboa
 2. Add scored games: readers for a handful of open-licensed browser games of other kinds, checked the way the four were.
 3. Calibrate against the leaderboard once: a submission with the scripted solvers plus the random-input agent would show how much of the public 0.357 the model contributes (F14 infers about 0.11; this would measure it). It costs one day's submission and needs the owner's go-ahead.
 4. GPU use so far: about 6 hours over four runs (submission run 1.4 h, A 2.2 h, B 0.3 h lost, B again 2.2 h).
+
+## Day 2 (2026-12-29): do the levers in the ten highest-scoring public notebooks help?
+
+### Why
+
+The owner asked for the levers of the ten highest-scoring public notebooks (shown scores 0.409 to 0.429) to be merged into our notebook. The survey is in `docs/PUBLIC_NOTEBOOKS.md`: all ten are the stack we already submitted (0.357), and no author shows a lever that beats submission noise. So the merge is treated as a hypothesis to measure, not as an improvement.
+
+### Questions
+
+1. Does the base with four small levers (`quiet_tail`, `cover`, `motion_cues`, `dict_points`) score differently from the base on the sample games with the scripts bypassed?
+2. Does wangtonghe's notebook, the largest bundle among the ten (seventeen changes), score differently from the base?
+3. Do the merged levers run cleanly: no agent exceptions, no rise in late replies?
+
+### Protocol (written before any result)
+
+- Same instrument as night 1: `model` rows, four sample games, 10 minutes each, three passes, Kaggle RTX Pro 6000.
+- Baseline: night 1's run A (three passes) plus the `model` pass of `gga-submission` v3, four passes in all. It is not rerun today, so a day-to-day drift on Kaggle's side would be confounded with the arms; a difference seen today needs a same-day base run before it is believed.
+- Decision rule: night 1's, unchanged.
+- What each lever can show here: `motion_cues` switches on for Off Line only (checked against the four games' descriptions); `cover` can act on the real-time keyboard games; `quiet_tail` only if a game enters turn mode; `dict_points` only when a controller passes a dict.
+- Run W starts each pass with a new agent object, because that notebook remembers earlier games. Its module-level tool functions still persist between passes, which can only favour it.
+
+### Runs
+
+| Run | What | Started (UTC) | State | Result |
+|---|---|---|---|---|
+| `gga-research-c` v1 | Base + four levers, `model`, 3 passes, recorded | uploaded 05:07; still queued at 05:19 | in progress | |
+| `gga-research-w` v1 | wangtonghe's notebook as published, `model`, 3 passes | uploaded 05:07; still queued at 05:19 | in progress | |

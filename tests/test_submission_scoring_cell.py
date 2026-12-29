@@ -71,7 +71,8 @@ def test_scoring_cell_plays_and_scores(tmp_path, harness_root, monkeypatch, caps
 
     before = os.getcwd()
     env = {"RERUN": False, "LOCAL_SCORE": True, "SCORE_GAMES": ["off_line"], "SCORE_MINUTES": 0.3,
-           "SCORE_AGENTS": ["router", "model", "typo"], "SCORE_REPEATS": 2, "SCORE_VIDEO": True, "MODEL_WAIT_S": 0, "MANAGER": Manager(),
+           "SCORE_AGENTS": ["router", "model", "typo"], "SCORE_REPEATS": 2, "SCORE_VIDEO": True,
+           "SCORE_NEW_AGENT_EACH_REPEAT": True, "MODEL_WAIT_S": 0, "MANAGER": Manager(),
            "chromium": Chromium(), "Agent": Agent, "NOTEBOOK_START_TIME": time.time(), "WORKING_DIR": tmp_path,
            "os": os, "time": time, "json": json, "Path": Path}
     exec(compile(scoring, "scoring-cell", "exec"), env)

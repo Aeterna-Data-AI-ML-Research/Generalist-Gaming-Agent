@@ -2,6 +2,7 @@
 
     python tools/build_submission_notebook.py [kaggle-username]
     python tools/build_submission_notebook.py USER --name gga-research-a --set SCORE_REPEATS=3   # a research copy
+    python tools/build_submission_notebook.py USER --name gga-research-x --levers none           # the base, unchanged
 
 Reads the base notebook (a public Kaggle notebook, Apache 2.0, pulled into
 data/public_notebooks/) and writes notebooks/gga_submission/gga-submission.ipynb
@@ -11,7 +12,9 @@ What the output is:
 
   1. our header: what the notebook is, its status, credits, rules checklist;
   2. our switches (one code cell);
-  3. the base notebook's cells, byte for byte, under their own credits;
+  3. the base notebook's cells under their own credits, byte for byte except for the
+     "levers" (tools/levers.py): small switchable changes taken from other public
+     notebooks, each credited, each restoring the base's behaviour when switched off;
   4. our scoring section: outside a competition rerun it plays scored games in
      the notebook with our readers (local_readers/), using the same Agent the
      submission serves;
@@ -32,6 +35,9 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import levers as LV  # noqa: E402, I001
+
 OUT = REPO / "notebooks" / "gga_submission"
 BASE_DIR = REPO / "data" / "public_notebooks" / "ozertuu_gga-agent-0-429"
 BASE_FILE = "gga-agent-0-429.ipynb"
@@ -47,21 +53,20 @@ EMBED = [                                    # (repo path, path under ROOT)
     ("tools/play.py", "tools/play.py"),
 ]
 
-TITLE = "GGA submission: public 0.429 stack + in-notebook scoring"
+TITLE = "GGA submission: public 0.429 stack + public levers + in-notebook scoring"
 
 HEADER = """# __TITLE__
 
 A complete submission notebook for the [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent) competition, made of two parts:
 
-1. **The agent** is the public notebook [GGA Agent 0.429+](__BASE_URL__) by **ozertuu**, copied unchanged (pulled __BASE_PULLED__). It is itself built from many participants' work; every one of them is credited below.
+1. **The agent** is the public notebook [GGA Agent 0.429+](__BASE_URL__) by **ozertuu** (pulled __BASE_PULLED__), __LEVERS_INTRO__ It is itself built from many participants' work; every one of them is credited below.
 2. **In-notebook scoring** is ours. The competition dataset ships no score readers, so a saved version of any public notebook plays nothing and reports no score: the only number available is the leaderboard, once a day. This notebook adds score readers for the four sample games and, on every ordinary "Save & Run All", plays them with the same `Agent` object the submission serves and prints a score per game.
 
 ## Status: read before submitting
 
-- **The agent code is the base notebook's, unchanged.** Its expected public score is whatever that notebook scores when resubmitted, and that is lower than its title. The title says 0.429; in [goodpjw2008's study](https://www.kaggle.com/code/goodpjw2008/gga-many-versions-no-clear-gain), 68 submissions of 19 versions of this stack averaged 0.362 with a standard deviation of 0.019, and no version was distinguishable from another. Expect about 0.36 to 0.37, and do not expect this notebook to beat the base: nothing in it changes how games are played.
-- **Why no further public "levers" were added.** We compared five other top public notebooks with the base. None reports a gain over it that is larger than that submission noise, so adding their changes would add risk without evidence. The survey is in `docs/PUBLIC_NOTEBOOKS.md` in our repository.
-- **What it adds is measurement**, which is what is needed to beat the base: a way to see, per game and before spending a submission, whether a change helps.
-- **Not yet run on Kaggle GPU hardware in this combined form.** The added cells were tested locally with the scripted solvers; the model path is the base notebook's.
+- **What score to expect.** The base's title says 0.429; that is its best read. In [goodpjw2008's study](https://www.kaggle.com/code/goodpjw2008/gga-many-versions-no-clear-gain), 68 submissions of 19 versions of this stack averaged 0.362 with a standard deviation of 0.019, and no version was distinguishable from another. Our own submission of the unchanged base scored 0.357 (2026-12-28).
+__LEVERS_STATUS__
+- **What it adds beyond that is measurement**, which is what is needed to beat the base: a way to see, per game and before spending a submission, whether a change helps.
 - Our added cells do nothing during a competition rerun (each is a file write or is guarded by `if not RERUN`).
 
 ## How to use it
@@ -77,7 +82,7 @@ Inputs to attach (all public, all free): the competition data; dataset `dfranzen
 
 CREDITS = """## Credits
 
-This notebook stands on other participants' published work. Public Kaggle notebooks are released by their authors under the Apache License 2.0; this notebook is released under the same licence. The agent cells below are reproduced unchanged and keep their original source comments.
+This notebook stands on other participants' published work. Public Kaggle notebooks are released by their authors under the Apache License 2.0; this notebook is released under the same licence. The agent cells below keep their original source comments; the only changes to them are the levers listed above, each marked in the code and credited here.
 
 __CREDITS_TABLE__
 
@@ -95,12 +100,14 @@ Checked against the [rules page](https://www.kaggle.com/competitions/generalist-
 | No internet during the run | Internet is off in the notebook settings; the only network calls are to the model server on `127.0.0.1`. |
 | External models and data must be public and free to all participants (B.6) | All inputs are public Kaggle models, datasets and notebook outputs, listed above. |
 | No private code sharing; public sharing must reach all participants (C.5.d, C.6.a) | The source is in a public repository. Keep this notebook private until the repository link is posted in the competition forum, or publish the notebook itself. |
-| No hand labelling or human prediction of the test data (C.4.b) | Nothing here encodes a hidden game. The only game-specific code is for the four public sample games, which are not in the private set. |
-| Runtime: 15 min to start serving, 90 s per decision, 9 h per run | Inherited from the base notebook (it serves by 13.5 min whether or not the model is ready). Our scoring cells are skipped in a competition rerun, so they cannot delay the start. |
+| No hand labelling or human prediction of the test data (C.4.b) | Nothing here encodes a hidden game. The only game-specific code is for the four public sample games, which are not in the private set. The levers act on what any game shows or says about itself (screen motion, the game's own description text), not on a game's identity. |
+| Runtime: 15 min to start serving, 90 s per decision, 9 h per run | Inherited from the base notebook (it serves by 13.5 min whether or not the model is ready). Our scoring cells are skipped in a competition rerun, so they cannot delay the start. The levers add no startup work. |
 | Score readers | Used for local evaluation only. In the evaluation the games run in the hosts' container, which the agent cannot reach; the agent sees pixels and sends inputs. |
 | Licence (B.5, C.6.b: MIT for the submission's source) | **Open point.** Code from other participants' notebooks is Apache 2.0 and not ours to relicense. Ask the hosts before selecting a final submission. |
 | Submission limit: one per day | Submitting is a manual step. |
 """
+
+LEVERS_NOTE = """  None of these comes with evidence larger than submission noise: their authors report a single leaderboard read or a comparison on one game, and the scores in the notebooks' titles are best reads of a stack whose repeat submissions spread by about 0.02 to 0.03. They were chosen because each is small, acts on something the recordings of our own runs show (idle time between replies, no sense of motion in a single frame, controllers that stop on an error), and can be switched off. Our own measurement of the set is in `docs/RESEARCH_LOG.md` in our repository (day 2); read it before relying on them."""
 
 SWITCHES_MD = """## Our switches
 """
@@ -117,6 +124,7 @@ SCORE_MINUTES = 10     # game minutes per game (the evaluation uses 10)
 SCORE_AGENTS = ["router", "model"]
 SCORE_REPEATS = 1      # runs per game and agent; use 3 or more before believing a difference
 SCORE_VIDEO = False    # record the first repeat of each game to /kaggle/working/videos (about 60 MB a game)
+SCORE_NEW_AGENT_EACH_REPEAT = False   # True for an agent that remembers earlier games: repeats then start blank
 MODEL_WAIT_S = 20 * 60  # "model": wait this long after notebook start for the model server, then skip it
 '''
 
@@ -137,7 +145,7 @@ BASE_MD = """---
 
 # Base notebook
 
-Everything from here to "Our scoring section" is [GGA Agent 0.429+](__BASE_URL__) by ozertuu, unchanged, including its own description and credits. Its last cell (the serve cell) is at the very end of this notebook.
+Everything from here to "Our scoring section" is [GGA Agent 0.429+](__BASE_URL__) by ozertuu, including its own description and credits. __BASE_CHANGES__ Its last cell (the serve cell) is at the very end of this notebook.
 """
 
 SCORING_MD = """---
@@ -180,13 +188,14 @@ else:
                         print(f"model scoring skipped: the model server is {MANAGER.state!r} "
                               f"{time.time() - NOTEBOOK_START_TIME:.0f} s after notebook start")
                         continue
-                    _agent = _router.fallback             # the start step + MODEL_AGENT, without the scripted solvers
-                elif _kind == "router":
-                    _agent = _router
-                else:
+                elif _kind != "router":
                     print(f"unknown entry in SCORE_AGENTS: {_kind!r}")
                     continue
                 for _rep in range(SCORE_REPEATS):
+                    if _rep and SCORE_NEW_AGENT_EACH_REPEAT:
+                        _router = Agent()
+                    # "model": the start step + MODEL_AGENT, without the scripted solvers
+                    _agent = _router.fallback if _kind == "model" else _router
                     for _game in SCORE_GAMES:             # one instance plays every game, as in the evaluation
                         _t0 = time.time()
                         _video = (str(WORKING_DIR / "videos" / f"{_kind}_{_game}")
@@ -324,6 +333,9 @@ def main() -> None:
     ap.add_argument("--out", default=None, help="output folder (default notebooks/gga_submission, "
                                                 "or runs/notebooks/<name> for a research copy)")
     ap.add_argument("--base-dir", default=None, help="research copies: a different pulled notebook to build on")
+    ap.add_argument("--levers", default=None, metavar="A,B|none",
+                    help=f"changes from other public notebooks to apply (tools/levers.py); "
+                         f"default: {','.join(LV.DEFAULT) or 'none'}; known: {','.join(LV.LEVERS)}")
     ap.add_argument("--patch", action="append", default=[], metavar="OLD=>NEW",
                     help="research copies: replace text that occurs exactly once in the base's code cells")
     args = ap.parse_args()
@@ -362,6 +374,13 @@ def main() -> None:
         if len(hits) != 1 or "".join(hits[0]["source"]).count(old) != 1:
             sys.exit(f"--patch {old!r}: found in {len(hits)} code cells, need exactly one occurrence")
         hits[0]["source"] = "".join(hits[0]["source"]).replace(old, new).splitlines(keepends=True)
+    names = LV.DEFAULT if args.levers is None else [n for n in args.levers.split(",") if n and n != "none"]
+    if args.base_dir and args.levers is None:
+        names = []                       # the levers are written against our base, not against another notebook
+    try:
+        applied = LV.apply(cells, names)
+    except ValueError as exc:
+        sys.exit(str(exc))
     all_code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
     if "FULL_COMMIT = False" in all_code:
         # found the hard way: such a base starts its model server only in a competition rerun, so an
@@ -376,7 +395,26 @@ def main() -> None:
         if name not in text:
             sys.exit(f"the base notebook no longer defines {name}: the scoring cell needs it")
 
+    if applied:
+        intro = (f"with {len(applied)} small switchable change{'s' if len(applied) > 1 else ''} taken from other "
+                 f"public notebooks (\"levers\", listed below).")
+        rows = ["| Lever | From | What it changes | Switch |", "|---|---|---|---|"]
+        rows += [f"| `{lv.name}` | [{lv.who}]({lv.source}) | {lv.summary} | `{lv.switch} = False` restores the base |"
+                 for lv in applied]
+        status = ("- **The agent is the base plus these levers.** Each sits behind its own switch in the agent "
+                  "cell, and with the switch off the base's code path runs as before.\n\n" + "\n".join(rows) + "\n\n"
+                  + LEVERS_NOTE)
+        base_changes = ("It is unchanged except for the levers listed at the top; each changed place is marked "
+                        "with a `lever:` comment or the lever's switch.")
+    else:
+        intro = "copied unchanged."
+        status = ("- **The agent code is the base notebook's, unchanged.** Nothing in this notebook changes how "
+                  "games are played, so do not expect it to beat the base.")
+        base_changes = "It is unchanged."
+
     def fill(s: str) -> str:
+        s = (s.replace("__LEVERS_INTRO__", intro).replace("__LEVERS_STATUS__", status)
+             .replace("__BASE_CHANGES__", base_changes))
         return (s.replace("__TITLE__", TITLE).replace("__BASE_URL__", BASE_URL).replace("__BASE_PULLED__", BASE_PULLED)
                 .replace("__ROOT__", ROOT).replace("__CREDITS_TABLE__", credits_table())
                 .replace("__LOCAL_RESULTS__", local_results()))
@@ -385,7 +423,8 @@ def main() -> None:
     if research:
         header = (f"> **Research copy `{args.name}`: do not submit.** Built for measurement with these switch "
                   f"overrides: `{'`, `'.join(args.set) or 'none'}`. Base: `{base_path.parent.name}`. "
-                  f"Patches to the base: `{'`, `'.join(args.patch) or 'none'}`.\n\n") + header
+                  f"Patches to the base: `{'`, `'.join(args.patch) or 'none'}`. "
+                  f"Levers: `{'`, `'.join(lv.name for lv in applied) or 'none'}`.\n\n") + header
     out = [md(header), md(fill(CREDITS)), md(fill(RULES)), md(SWITCHES_MD), code(switches), code(HARDWARE), md(fill(BASE_MD))]
     out += [clean(c) for c in cells[:-1]]
     out += [md(SCORING_MD),

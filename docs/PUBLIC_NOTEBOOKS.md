@@ -1,62 +1,75 @@
-# Public notebooks: what is in them, and what is worth taking
+# Public notebooks: the ten highest-scoring, their levers, and what we merged
 
-Survey date: 2026-12-28. Six of the top-scoring public notebooks were pulled and read. **Every number below is the notebook author's own claim, read from the notebook's text; we have not rerun any of it**, except where a line says "checked by us".
+Survey date: 2026-12-29. The ten notebooks with the highest "Public Score" on the competition's code tab were pulled and their code compared, cell by cell, with the notebook we build on. **Statements about what a lever is worth are the notebook author's own, read from the notebook's text, unless a line says "measured by us".** Our measurements are in `docs/RESEARCH_LOG.md`.
 
 ## Conclusion
 
-1. **No public notebook shows a change that beats the base stack by more than submission noise.** The one careful study (goodpjw2008) submitted 19 versions 68 times: mean 0.362, standard deviation 0.019, permutation test p = 0.64 for "any version differs". (Checked by us: these figures are in that notebook's opening cell.)
-2. The base's title score, 0.429, is a single best read. A copy should be expected to score about 0.36 to 0.37.
-3. So the submission notebook takes the base **unchanged** and adds no further levers. What is missing in the public work is not another prompt tweak but a way to measure one without spending a daily submission. That is what our scoring section provides.
+1. **All ten are one agent.** Same model (Qwen3.8-Flash-Next W4A16 on SGLang with an MTP drafter), same four scripted sample-game solvers, same coach-and-actor design. Eight are the base or the base with additions; one is an ancestor; one is a byte-for-byte copy of that ancestor; one is a sibling missing several of the base's parts.
+2. **The scores in the list (0.409 to 0.429) are best reads, not typical ones.** Repeat submissions of this stack spread by about 0.02 to 0.03 (goodpjw2008: 68 submissions, mean 0.362, sd 0.019; our estimate from repeated local passes: about 0.03). Our own submission of the top notebook, unchanged, scored **0.357**. A notebook showing 0.42 should be expected to score about 0.36 when resubmitted.
+3. **No author shows a lever that beats that spread.** Evidence is a single leaderboard read, a comparison on one game, or nothing.
+4. **What we merged:** four small changes, each behind its own switch (`tools/levers.py`). What we measured for them is in the last section.
 
-## The base: `ozertuu/gga-agent-0-429`
+## The ten notebooks
 
-Qwen3.8-Flash-Next (W4A16) on SGLang with an MTP drafter. Each game goes to one agent:
+Lines added and removed are code lines against the base (`ozertuu/gga-agent-0-429`, 5,626 lines).
 
-- the four sample games go to scripted pixel solvers (huikang);
-- every other game goes to a start step that clicks through title screens in code, then to the model agent: a thinking "coach" in the background (every 15 s, or 6 s while a controller plays), a fast "actor" (one 1024 px image, greedy, 56 tokens), and Python controllers the coach writes that play from pixels at 5 Hz.
+| # | Notebook | Shown score | Against the base | What it adds | Evidence its author gives | What we did |
+|---|---|---|---|---|---|---|
+| 1 | ozertuu, "GGA Agent 0.429+" | 0.429 | the base | | Title only | Our base. Submitted unchanged: 0.357 (measured by us) |
+| 2 | goodpjw2008, "Many Versions, No Clear Gain" | 0.428 | +2,617 / -14 | Six small flagged fixes ("B2"); "looks" (appearance tracking for controllers); "the lab" (a third model stream that tests controllers on a recording) | 68 submissions of 19 versions: mean 0.362, sd 0.019, "no version distinguishable" | Measured by us on the sample games with the lab off (night 1, run B): not better, lower on Asteroid Capitalist. Not merged |
+| 3 | shaoyuantang, "gga-baseline-v1" | 0.422 | +210 / -7 | "Cover": a short timed key hold at the end of a program runs on until the next reply. Actor sees one earlier frame and a change map. A one-minute self-test cell | Code comments only: an earlier variant with four extra frames "was -0.108: latency wall" | Cover merged. Motion taken in ozertuu's narrower form (#7) |
+| 4 | dennis6886, "Qwen actor and background coach" | 0.420 | +34 / -2 | "Quiet tail": in turn mode, ask the coach 0.45 s sooner when the board shows only weak motion | "A single score cannot establish the effect of timing"; an earlier version with the shorter wait on every turn "reached 0.420" | Merged |
+| 5 | flexonafft, "Qwen, You Have 10 Minutes" | 0.416 | sibling: +1,080 / -754 | Looks (after goodpjw2008); stalled-tactic review; alternating-command detector; stall frame; controller resume after a flash; pending-press guard; turn wait cap; start cap; points as dicts | None | Dict points merged. The rest not: see below |
+| 6 | kindasomethin, "GGA 0.415" | 0.415 | ancestor: +74 / -256 | Nothing the base lacks; differences are values | Title only | Nothing to take |
+| 7 | ozertuu, "0.414+ SGLang Cache Builder" | 0.414 | +171 / -4 | Motion cues for the actor (an earlier frame and a two-interval change map), only on games whose own description says keyboard steering plus shooting or dodging. Also builds the server cache every notebook here attaches | Selective variant "won four of four 600-second pairs on a keyboard shooter"; the variant applied to all games "lost eight of fifteen" | Merged (the selective variant) |
+| 8 | wangtonghe, "GGA FlashNext V8" | 0.411 | +1,679 / -6 | Seventeen changes in two appended cells: memory across games, a Python tool for the coach, appearance tracking, a control "contract" that filters inputs, bigger context (96k) and reply budgets, a longer coach prompt, a smaller mirror of the same model, and smaller fixes | None for any of them | Measured by us as a whole (run W, below). Not merged piecemeal: the cells override the same five methods together |
+| 9 | shoryakumarmishra, "GGA rebuild 0.399 credited" | 0.410 | identical to #6 | | | Nothing to take |
+| 10 | lopure, "Variance 0.332-0.409" | 0.409 | +3,599 / -87 | Action-receipt checks, short-lived input evidence, strategic coaching, a previous screenshot during stalls | None in the notebook; the title is the author's own spread, 0.332 to 0.409 | Not merged: large, no evidence |
 
-Settings worth knowing (read from the code): context 64k; actor slot 0.25 s; coach budget 2000 thinking tokens plus 1000 reply tokens; coach replies older than 75 s are dropped; programs commit for up to 1.5 s; turn mode settles for 0.8 to 3.0 s; the server is relaunched at most twice; serving starts at 13.5 min whether or not the model is ready.
+Two things the table shows about the scores themselves: #6 and #9 are the same file and show 0.415 and 0.410; #10's title records one notebook reading from 0.332 to 0.409.
 
-There is no game-over handler. A large screen change triggers a re-plan, and scripted "unstick" probes run when the screen is frozen.
+## What the levers are, by kind
 
-Two things to know before relying on it:
+| Kind | Levers | Where |
+|---|---|---|
+| Less idle time between replies | Cover; quiet tail; actor slot 0 | #3, #4, lightningv08 (outside the ten) |
+| Motion for the actor | One earlier frame and a change map; selective motion cues | #3, #7 |
+| Help for coach-written controllers | Looks / OBJECTS tracking; numpy and cv2 in controllers; best-controller recovery; controller trial; dict points; resume after a flash | #2, #5, #8 |
+| Noticing being stuck | Stalled-tactic review; alternating-command detector; stall frame; score-stagnation nudge | #2, #5, #10 |
+| Coach memory | 96k context; later trimming; memory across games; append-only notes | #8 |
+| Coach tools | A Python tool the coach runs on the live frame; the lab | #2, #8 |
+| Turn-mode timing | Settle times, wait caps, turn-to-live fallback | #4, #5, #6 |
+| Serving | Prebuilt server cache; a smaller model mirror | #7, #8 |
+| Measurement | One-minute self-test on the sample games. It takes its score from the harness, and the dataset's harness has no score readers, so we expect its score column to be empty (inferred from the code, not run) | #3 |
 
-- **Python 3.12.** The server needs a CPython 3.12 and the notebook raises at startup if none is found. The base pins a Docker image in its metadata; our build copies that pin. If Kaggle retires the image, attach a python-build-standalone 3.12 build as the base's error message describes.
-- **The server cache** (`ozertuu/gga-0-414-sglang-cache-builder` output) is found by file name. Without it the base installs from the wheelhouse and compiles at launch: it still runs, but starts slower, and past 13.5 min it serves without the model and plays probes.
+The strategy that most plausibly explains a 0.42 next to a notebook is not in its code: one submission a day of a stack whose score moves by 0.03 either way, with the best read shown.
 
-## The others, relative to the base
+## Why the rest was not merged
 
-| Notebook | Relation | What it has that the base lacks | Evidence it gives |
-|---|---|---|---|
-| kindasomethin, "GGA 0.415" | Ancestor | Nothing; the base is a superset. Differences are values (settle times, warm-up size, thread count). | Title only |
-| goodpjw2008, "Many Versions, No Clear Gain" | Descendant | Six small flagged changes ("B2"); "looks" (appearance-based object tracking for controllers, about 330 lines); "the lab" (a third model stream that tests a controller on a recording, about 2,100 lines) | B2: 25 submissions, mean 0.366, range 0.337 to 0.414; the author's own verdict is "maybe a little". Looks: 2 submissions, 0.385 and 0.379. Lab: 7 submissions, mean 0.371 |
-| lightningv08, "0.401, Fixes Its Code Mid-Game" | Descendant | Actor slot 0; an input ledger and controller check; a discovery step; a one-call controller revision; flight memory; a "pulse" that releases held attacks | Practice runs on single games only; no leaderboard table |
-| lopure, "Variance 0.332-0.409" | Large descendant (5,474-line agent cell) | Receipt fixes, repeated-input and plateau hints, a controller nudge | No numbers in the notebook; the range is in the title |
-| ozertuu, "0.414+ SGLang Cache Builder" | Sibling; builds the server cache | Motion cues for the actor on keyboard shooter games (an earlier frame plus a change map) | Won 4 of 4 paired 10-minute runs on one game; the broad variant lost 8 of 15 |
+- **Looks / OBJECTS tracking** (#2, #5, #8): the only version with numbers is goodpjw2008's (two submissions, 0.385 and 0.379, inside the spread), and our run B, which had it on, was not better than the base.
+- **Stuck detectors and nudges** (#2, #5, #10): goodpjw2008's stagnation nudge read 0.364, 0.379, 0.347. Our recordings (night 1, finding F11) show the base is not stuck: it restarts quickly and loses the same way.
+- **flexonafft's other changes**: several replace code the base has since changed (the controller trial, the stale-reply guard, the commit skip), so each needs a merge by hand, and none has evidence.
+- **wangtonghe's cells**: measured whole rather than split, because they change the same methods together. Its memory across games also makes a game's result depend on which games came before it.
+- **Value changes** (settle times, thread counts, serve time): goodpjw2008's table of such changes shows no effect (coach thinking budget 3500 / 2000 / 1200 / 700 tokens: 0.349 / 0.365 / 0.364 / 0.360; turn mode off: 0.341, one run).
 
-## Negative results reported by others
+## What we merged
 
-From goodpjw2008's table, each against a pooled mean of 0.362:
+Each is a text edit to the base, applied at build time by `tools/build_submission_notebook.py`, with a switch in the agent cell; with the switch off the base's code path runs as it did. `--levers none` builds the base unchanged.
 
-| Change | Leaderboard reads |
-|---|---|
-| Coach thinking budget 3500 / 2000 / 1200 / 700 tokens | 0.349 / 0.365 / 0.364 / 0.360 |
-| Coach memory 60k tokens, 4 pairs kept | 0.363 |
-| Score-stagnation nudge | 0.364, 0.379, 0.347 |
-| Another author's controller coder | 0.379, 0.346 |
-| Stall recovery using the coach's action | 0.351 |
-| Turn mode off | 0.341 (one run) |
-| lightningv08's newest code | mean 0.354 over 9 |
-| dosjannazirbayev's code | mean 0.359 over 3 |
+| Lever | From | What it changes | Which games it can affect | Switch |
+|---|---|---|---|---|
+| `quiet_tail` | dennis6886 (#4) | Turn mode: the coach is asked for its next move after four quiet decision points and 2.55 s, instead of waiting out the 3.0 s limit | Turn-based games with a small idle animation | `QUIET_TAIL` |
+| `cover` | shaoyuantang (#3) | Real-time play: a timed hold of one key that ends the actor's program becomes open-ended (at least 0.6 s), so the game is not idle while the model thinks | Real-time keyboard games | `COVER` |
+| `motion_cues` | ozertuu (#7), after shaoyuantang | The actor also gets an earlier frame and a change map when the game's description mentions keyboard steering and shooting or dodging, and no mouse aiming, jumping, puzzles, cards, strategy or building | Keyboard shooters and dodgers. Of the four sample games: Off Line only | `MOTION_CUES` |
+| `dict_points` | flexonafft (#5) | Controller geometry helpers accept `{'x': .., 'y': ..}` as a point instead of raising | Any game where the coach writes a controller | `DICT_POINTS` |
 
-From the base's own text (inherited from an earlier author): a restart handler that learns game-over screens made no difference locally; a smaller, faster model scored far lower; reading the score from a crop was worse than from the full frame; on a real-time game, a perfect scripted player loses most of its score when its actions are delayed by 0.4 s.
+On the public leaderboard the four sample games are played by scripts, so the levers can only act on the other twelve public games and on the sixteen private ones.
 
-## If we port anything later
+## What we measured
 
-In this order, each behind its own switch, each measured with the `model` rows of the scoring section over several repeats before it costs a submission:
+**In progress (2026-12-29); no result yet.** Two runs were uploaded at 05:07 UTC and compare with night 1's run A (the base, four passes on the four sample games with the scripts bypassed) under the decision rule fixed that night:
 
-1. goodpjw2008's two plain fixes: the case- and bold-tolerant field parse, and the longer quiet time before a silent controller is stopped.
-2. "Looks", because controllers that cannot find the player is a failure the author observed directly (the player was not identified once in about 22 requests).
-3. The selective motion cue, on real-time keyboard games only.
+- **Run C** (`gga-research-c`): the base with all four levers, three passes.
+- **Run W** (`gga-research-w`): wangtonghe's notebook (#8) as published, three passes, each starting with a blank agent so that its memory across games cannot carry a game's lessons into the next pass.
 
-None of these has evidence of a leaderboard gain. They are candidates to measure, not improvements to assume.
+Until they finish, the four levers are unmeasured by us, and the copy of the submission notebook in this repository (built with them) has not been run. The version submitted on 2026-12-28 was the base without levers; `--levers none` rebuilds it. Results will be added here and to `docs/RESEARCH_LOG.md`.
