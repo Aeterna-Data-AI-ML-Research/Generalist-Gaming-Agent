@@ -2,7 +2,7 @@
 
 Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming Agent](https://www.kaggle.com/competitions/generalist-gaming-agent): one offline agent plays 32 unfamiliar real-time browser games for 10 minutes each, from pixels, and is scored against human references.
 
-**Status (2026-12-29): early.** One submission has been made: the unchanged public stack, to establish a baseline. It scored 0.357 on the public leaderboard (rank 1,568 of 3,903 on 2026-12-29). What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook with five small switchable changes; four show no measurable effect and one repairs a failure we found by tracing the model's replies ([research log](docs/RESEARCH_LOG.md), F21 and F23). None has been shown to raise the score.
+**Status (2026-12-29): early.** Two submissions have been made. The first was the unchanged public stack, to establish a baseline: 0.357 on the public leaderboard (rank 1,568 of 3,903 on 2026-12-29). The second, on 2026-12-29, is the same stack with the five changes described below; its score is pending and is expected to fall within submission noise of the first. What works today is the measurement tooling. The agent in the submission notebook is another participant's public notebook with five small switchable changes; four show no measurable effect and one repairs a failure we found by tracing the model's replies ([research log](docs/RESEARCH_LOG.md), F21 and F23). None has been shown to raise the score.
 
 ## What is here
 
@@ -13,7 +13,7 @@ Tools, score readers and notebooks for the Kaggle competition [Generalist Gaming
 | [`agents/`](agents/) | A probe agent for timing and determinism experiments, and a tracer that records what the agent saw and did | Working |
 | [`tools/make_viewer.py`](tools/make_viewer.py) and friends | A frame-by-frame viewer for traces, a latency table, trace comparison | Working |
 | [`notebooks/gga_local_scoring/`](notebooks/gga_local_scoring/) | Kaggle notebook: scores any agent on the sample games. Cannot be submitted. | Run on Kaggle: the reader self-test matched all four stored values |
-| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, five switchable changes from other public notebooks, and in-notebook scoring | Run on Kaggle (RTX Pro 6000) and submitted once on 2026-12-28; public score 0.357 |
+| [`notebooks/gga_submission/`](notebooks/gga_submission/) | Kaggle notebook: the best public agent stack, five switchable changes from other public notebooks, and in-notebook scoring | Run on Kaggle (RTX Pro 6000). Submitted on 2026-12-28 without the changes (public score 0.357) and on 2026-12-29 with them (pending) |
 | [`third_party/`](third_party/README.md) | Other participants' scripted solvers for the sample games, unchanged, for measurement | See credits |
 | [`docs/`](docs/) | The plan, measured facts about the harness, the rules checklist, a survey of public notebooks, and the [research log](docs/RESEARCH_LOG.md) | Current as of the date above |
 

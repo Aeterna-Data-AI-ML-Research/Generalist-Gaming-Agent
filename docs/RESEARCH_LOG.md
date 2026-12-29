@@ -362,3 +362,23 @@ The owner asked for research to continue until 13:00 local time, aiming at the l
 4. **`ctl_resume`** needs a game where controllers are stopped by scene changes; the trace on more games will show whether there is one.
 5. **The slow model load of F22** needs a count: how often it happens and what the public stack scores when it does.
 
+## Day 2, third part (2026-12-29): version 5 and the second submission
+
+- **Decision by the owner (10:55 UTC):** upload the five-lever notebook as version 5 of `gga-submission` and submit it once it has run.
+- **What version 5 is:** the base plus `quiet_tail`, `cover`, `motion_cues`, `dict_points` and `code_unlabelled`, built from commit `2230745`; its code cells are identical to `notebooks/gga_submission/gga-submission.ipynb` at that commit.
+- **What to expect, written before the result:** a public score between about 0.33 and 0.39, like any copy of this stack (F14, forum reports). A score above 0.357 would not show that the fix works, and one below would not show that it hurts: one submission cannot separate either from noise.
+- **Its ordinary run also traces all four sample games** under the model, which gives the Blarglike and Cavebots trace that run B4 was meant to produce.
+
+| Step | When (UTC) | Result |
+|---|---|---|
+| Version 5 uploaded | 10:58 | complete 11:47, 47 min |
+| Version 5's own check | 11:47 | `router` 1.000, 1.000, 0.992, 1.000, no agent exception or action error. `model` rows skipped: the model server was still loading (F24) |
+| Version 5 submitted | 11:48 | ref 60663317, pending. No submissions left today |
+
+**F24. The slow model load happened again, in version 5's own run.** The model server began loading at 11:00 UTC and had read 22 of 38 weight files after 35 minutes, about 95 seconds a file. When the four scripted games were done, 46 minutes after the notebook started, the server was still starting, so the scoring section skipped the `model` games and the notebook finished.
+
+- **Count so far:** two slow loads in the last four starts (09:20 and 11:00 UTC), none in the seven starts before 09:00 UTC. All on the same model files and the same notebook code. It looks like a condition of Kaggle's storage at certain hours or on certain machines, not something in the notebook.
+- **What was and was not checked before submitting.** Checked: the notebook version completes, writes its placeholder file, and the scripted solvers score as in versions 3 and 4. Not checked in this version's run: the general agent with all five levers on the four sample games at 10 minutes. The nearest check is run A3 (same agent code, 12 games of 3 minutes, no failure).
+- **What it means for this submission.** If the scoring machine loads the model as slowly as this one did, the general agent plays its first four or five games with probe inputs only; at B3's rate, nine or ten. On the public leaderboard that would cost roughly 0.02 to 0.04, about one standard deviation of submission noise. We cannot see which case the scoring run gets. The leaderboard keeps the best score, so 0.357 stands whatever happens.
+- **The Blarglike and Cavebots trace is still open**, since the `model` games did not play.
+
