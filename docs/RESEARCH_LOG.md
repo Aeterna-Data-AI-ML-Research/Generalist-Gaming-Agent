@@ -667,3 +667,21 @@ One session, one pass each with the lever off and on, on the games where each ac
 - `turn_pace`: klondike, puttlab, a_dark_room, black_hole_square.
 
 Not started: it needs a GPU run and a go-ahead. The notebook on Kaggle is unchanged (version 5).
+
+## Day 3, third part (2026-12-30): run S1, the three levers on and off
+
+The owner approved this one run: seven games, four passes, about 4.8 GPU hours.
+
+### Run S1, protocol written before any result
+
+- **Question:** does each lever do what it was built to do, counted in the trace?
+- **What:** `gga-research-a` version 6. The submission's agent (base plus the five levers that are on), `model` kind, 10 minutes a game, trace on. Games, in this order: canvas_cruiser, bounce_back, a_dark_room, canvas_td, puttlab, klondike, black_hole_square.
+- **Arms, alternating in one session:** pass 0 `base` (`ECHO_BREAK`, `PROBE_GUARD`, `TURN_PACE` all `False`), pass 1 `fix` (all three `True`), pass 2 `base`, pass 3 `fix`. 28 games.
+- **Judged by counts, per lever** (the seven-game mean is reported but decides nothing: F29, F30):
+  1. **`echo_break`** (canvas_cruiser, bounce_back; 4 `fix` plays). Works if, in every `fix` play with an `echo break` event, no more than 2 further repeated replies follow the first break. If no `fix` play has the event, the verdict is "not observed", which is likely: the repetition occurred in 4 of 10 earlier plays of these games.
+  2. **`probe_guard`** (a_dark_room, canvas_td, puttlab; 6 plays per arm). Works if the `unstick` share of game time in `fix` is under a quarter of the `base` share in each of the three games. Harm sign: a `fix` play that sits more than 30 s outside the reader's `playing` state, or scores 0.
+  3. **`turn_pace`** (klondike, puttlab, black_hole_square, and a_dark_room plays in turns mode). Works if moves per turn reply are higher in both `fix` plays than in both `base` plays of a game, in at least two games. Harm sign: the share of replies that report a failed input rises the same way.
+- **Scores:** per game by the unchanged rule (the arms differ only if their two scores do not overlap). A lever is ruled out if a game it acted in is lower by that rule.
+- **What would make a lever a candidate for the submission notebook:** its count criterion met, no harm sign, and no game lower. Switching one on in `gga-submission` and submitting are separate decisions for the owner.
+- **What this run cannot say:** the three are on together, so a score change in a game where two of them act (a_dark_room, puttlab) cannot be split between them. Two plays per arm and game give a rough spread only.
+- **Expectation, stated now:** `probe_guard` meets its criterion; `echo_break` is not observed or seen once; `turn_pace` is uncertain; no score difference by the rule.
