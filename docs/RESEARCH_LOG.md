@@ -565,3 +565,51 @@ Counted from the coach's `SCORE:` lines in the 16 `keep` games:
   2. Telling the coach in the prompt that `s.me()` and `s.find()` return blobs and that positions it invents must be blobs too, or accepting tuples in the helper functions (F33).
   3. For measuring: drop a_dark_room from the comparison set or treat it separately (F29), and prefer trace counts over scores for deciding whether a mechanism works, as on day 2.
 - **GPU runs are on hold again:** the go-ahead covered this one run.
+
+## Day 3 (2026-12-30): where the 46 traced practice games stall
+
+No GPU and no download: this reads the traces of runs P1 (14 games) and K1 (32 games) that are already on disk. For each game it takes the minute of the last gain from `best_by_minute`, the time the harness's reader spent in each game state, the mode timeline, the controller events, and the coach's `SCREEN`, `SCORE`, `LEARNED` and `PLAN` lines around and after the last gain. The cause of each stall is my reading of those lines; the counts beside it are from the trace.
+
+### The sort
+
+| cause | games | plays | mean score | what the trace shows |
+|---|---|---|---|---|
+| **A. Cannot get around the level** | space_huggers, bounce_back, canvas_cruiser | 15 | 0.17 | The coach writes "stuck", "pinned", "wedged" or "blocked" in 17% to 61% of its replies (2% in the one play where it only repeated itself, F38). The camera follows the player, so the player is always near (500, 490) and the controller cannot tell where it is or whether it moves. |
+| **B. Plays a fixed pattern, dies, starts over** | zero_volt_x, radius_raid, pulsegrid, g2048 | 20 | 0.17 | The score resets with each run. Restarting works. No later run beats an early good one because the controller does not react to what is on screen. |
+| **C. Too few moves per minute** | klondike, black_hole_square, puttlab, a_dark_room, progress_knight, canvas_td | 10 | 0.33 | Turn-based and idle games. The score climbs to the last minute; the agent is correct but slow. |
+| **D. Wrong belief about the score** | elematter | 1 | 0.05 | The coach decided the score was "locked at max" and waited; the real score was 1 of 20. |
+
+### Findings
+
+- **F34. A stall is not a missed restart.** The reader's own clock shows more than 10 s outside the `playing` state in one game only: g2048, 17 to 54 s per play. The idea that games sit on a game-over screen is wrong for these 14 games.
+- **F35. "Best by minute 3" (F25) is mostly an early lucky run, not a blocker.** 9 of 46 plays had their final best by minute 3; 7 of the 9 are group B games, where each death resets the score. zero_volt_x is the clearest: its points come as rare 1,000-point kills, and four of five plays never beat their minute-3 best.
+- **F36. Group A, navigation, is the same failure in three games.**
+  - space_huggers: four of five plays end at 123 or 124 (level 1). The player ends up on a pillar, under a ladder it cannot climb, or one tier below the last enemies. One controller aimed at the player's own helmet.
+  - bounce_back: four of five plays end on level 1 with 1 to 9 coins. The player is caught in bushes or never finds the portal.
+  - canvas_cruiser: in all five plays the car leaves the road and is pushed into the boundary, often for minutes ("controller keeps sending ArrowUp pushing car into wall").
+  - The one space_huggers play that reached level 2 (0.220) was played by the actor for 84% of the time, not by controllers.
+- **F37. Group B is a skill ceiling, not a stall.**
+  - g2048: the controller alternates Down and Left without reading the board. Runs end between 1,000 and 5,000.
+  - pulsegrid: a rhythm game. Hitting notes needs finer timing than a 5 Hz controller has, so the coach falls back to pressing all four keys.
+  - radius_raid: the score climbs at 25 to 30 points per 6 s, steadily. The pack's reference is about 39,000, so the best play reached 3.5%.
+  - zero_volt_x: see F35.
+- **F38. The coach sometimes sends the same reply again and again.** In 4 of 46 plays it repeated its whole reply, word for word, for 100 s or more: canvas_cruiser 417 s (37 of 44 replies identical, the same `ACT` 41 times), 162 s and 103 s; bounce_back 221 s (the play that scored 0). The repeated replies are short and vague, with no coordinates.
+- **F39. Group C is limited by how fast the agent moves, and that can be counted.**
+  - Share of game time in `turn-wait`: klondike 96%, black_hole_square 94%, puttlab 72%, a_dark_room 76% and 83% in its two turn-mode plays.
+  - black_hole_square: 27 coach replies in 10 minutes, one every 22 s; 6 puzzles solved, each reply playing at most 3 clicks.
+  - klondike: 106 replies, 4 points.
+- **F40. The agent's own "unstick" probes disturb games that are meant to stand still.** a_dark_room's worst play (0.047) spent 18% of the game in unstick probes; a "restart the game?" dialog and a sound dialog appeared in it, and the reader's last value and best were both 0, which points to a restarted page. Other plays with unstick time: a_dark_room 9%, canvas_td 8%, progress_knight 6%.
+- **F41. Other blocking screens, each seen once:** bounce_back sat 40 s on "Game Over! Press Escape" while its controller clicked at enemies; canvas_cruiser froze with the race clock stopped at 414 s, first reported 466 s into the game and still frozen at the end, after the agent had tried Escape, P and R; a_dark_room ended one play on an event dialog with "all clicks failing".
+- **F42. The coach's `SCORE:` line is not the score in 5 of 14 games** (extends F32): elematter (waves; the reader counts something else), canvas_cruiser ("?" or lap and position), space_huggers (kills and lives; the reader counts 100 per level plus kills), a_dark_room (wood), bounce_back in one play ("1000" while the reader showed 0).
+
+### What follows from the sort
+
+Ordered by how much of the lost score each cause covers and how checkable a fix is without a noisy score:
+
+1. **Break the repeated reply (F38).** When the coach's reply is identical to its last three and the screen has not changed, say so in the next prompt and drop the old plan. Deterministic, testable on a stand-in agent, and the count of repeated replies in a trace shows whether it works. It affects 4 of 46 plays, up to 70% of a game.
+2. **Keep "unstick" out of still games (F40).** Do not probe when the coach has chosen turn mode or has just described a static screen as normal. Checkable by the unstick share in the trace.
+3. **More moves per minute in turn mode (F39).** Longer batches per reply and a shorter wait. Moves per minute is a count; the score in these games rises with it.
+4. **Give controllers a sense of movement (F36).** A helper that reports how far the screen scrolled since the last call, and a ready-made "blocked: try another direction" routine, for games where the camera follows the player. This is the largest group it could help (15 plays, three games) and the largest build.
+5. **Group B has no cheap general fix.** Each game needs its own reading of the screen (the 2048 board, the rhythm lanes). This is probably where the leaders' margin comes from, and it is the open question for the forum reading.
+
+None of this is built. Items 1 to 3 are small and can be built and unit-tested on CPU; measuring them on real games needs a GPU run and a go-ahead.
