@@ -685,3 +685,10 @@ The owner approved this one run: seven games, four passes, about 4.8 GPU hours.
 - **What would make a lever a candidate for the submission notebook:** its count criterion met, no harm sign, and no game lower. Switching one on in `gga-submission` and submitting are separate decisions for the owner.
 - **What this run cannot say:** the three are on together, so a score change in a game where two of them act (a_dark_room, puttlab) cannot be split between them. Two plays per arm and game give a rough spread only.
 - **Expectation, stated now:** `probe_guard` meets its criterion; `echo_break` is not observed or seen once; `turn_pace` is uncertain; no score difference by the rule.
+
+### Run S1 has not started: the account's weekly GPU quota is used up
+
+- **What happened:** the upload at 04:52 UTC on 2026-12-30 was refused with "Maximum weekly GPU quota of 30.00 hours reached". Nothing was uploaded; `gga-research-a` is still version 5 (run K1).
+- **Not retried:** a quota refusal does not clear by waiting a few minutes, unlike the two-session limit.
+- **Ready to go:** the research copy is built in `runs/notebooks/gga-research-a/` (50 cells, all code cells parse, the three switches `False` with `SCORE_ARMS` turning them on in the `fix` passes). The protocol above stands unchanged for when it runs.
+- **What the quota also blocks:** saving a new version of `gga-submission`, since a saved version runs on GPU. Submitting an existing version is done by the competition's own rerun.
