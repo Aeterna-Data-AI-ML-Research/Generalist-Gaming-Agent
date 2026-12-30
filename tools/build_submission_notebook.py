@@ -111,7 +111,11 @@ LEVERS_NOTE = """  None of these comes with evidence larger than submission nois
 
 KEEP_BEST_NOTE = """
 
-  `keep_best` is ours and is **switched off**: as built, this notebook plays exactly as without it. It is here so that one session can play the same games with it on and off (`SCORE_ARMS`). Why it exists: in a pass over 14 practice games, four of the eight games played by coach-written controllers reached their best score in the first three minutes and gained nothing afterwards, while the coach replaced its controller 18 to 35 times a game. What it does when on: it credits each controller with the points the coach reads off the screen while that controller plays, and when the controllers that replaced the best one earn less than a quarter of its rate over a minute, it puts the best one back for 30 seconds and tells the coach why. Its limits: it relies on the coach reading a number in its `SCORE:` line, so it does nothing in games without a visible score, and a misread score can credit the wrong controller. Nothing has measured it yet."""
+  `keep_best` is ours and is **switched off**: as built, this notebook plays exactly as without it. It is here so that one session can play the same games with it on and off (`SCORE_ARMS`). Why it exists: in a pass over 14 practice games, four of the eight games played by coach-written controllers reached their best score in the first three minutes and gained nothing afterwards, while the coach replaced its controller 18 to 35 times a game. What it does when on: it credits each controller with the points the coach reads off the screen while that controller plays, and when the controllers that replaced the best one earn less than a quarter of its rate over a minute, it puts the best one back for 30 seconds and tells the coach why. Its limits: it relies on the coach reading a number in its `SCORE:` line, so it does nothing in games without a visible score, and a misread score can credit the wrong controller. **Measured on 2026-12-29 (eight practice games, two passes with it on and two off): no evidence of a difference.** It acted in 2 of the 16 games played with it on and raised no score, so it stays off."""
+
+STALL_NOTE = """
+
+  `echo_break`, `probe_guard` and `turn_pace` are ours and are **switched off** too: as built, this notebook plays exactly as without them. They come from reading where 46 traced practice games stopped gaining points. `echo_break`: in 4 of the 46 games the coach repeated one reply word for word for 100 to 417 seconds; with the lever on, three equal replies in a row make the next request say so and start the coach's conversation afresh. `probe_guard`: the base's blind \"unstick\" clicks and key taps ran for up to 18% of a text game that is meant to stand still and opened a restart dialog there; with the lever on they are withheld while the coach's latest reply clicks or drags itself or chose turns mode. `turn_pace`: in three of five traced turn games the coach played about one move per reply; with the lever on its status line gives the measured pace and asks for every sure move in one `ACT`. Each is unit-tested on stand-ins for the agent. **None has been run on a game yet**, so none has a measured effect."""
 
 PRACTICE = '''# Research copy only: add the practice games to the harness before anything imports it.
 # The games, their score readers and this installer are a third-party dataset (see the note at the top).
@@ -476,7 +480,9 @@ def main() -> None:
                  for lv in applied]
         status = ("- **The agent is the base plus these levers.** Each sits behind its own switch in the agent "
                   "cell, and with the switch off the base's code path runs as before.\n\n" + "\n".join(rows) + "\n\n"
-                  + LEVERS_NOTE + (KEEP_BEST_NOTE if any(lv.name == "keep_best" for lv in applied) else ""))
+                  + LEVERS_NOTE + (KEEP_BEST_NOTE if any(lv.name == "keep_best" for lv in applied) else "")
+                  + (STALL_NOTE if all(any(lv.name == n for lv in applied)
+                                       for n in ("echo_break", "probe_guard", "turn_pace")) else ""))
         base_changes = ("It is unchanged except for the levers listed at the top; each changed place is marked "
                         "with a `lever:` comment or the lever's switch.")
     else:

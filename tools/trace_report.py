@@ -44,7 +44,8 @@ def event_kind(event: str) -> str:
         return "returned"
     if head.startswith("unlabelled code"):
         return "unlabelled"
-    for kind in ("best back", "best dismissed", "held"):          # lever keep_best
+    for kind in ("best back", "best dismissed", "held",            # lever keep_best
+                 "echo break", "probe guard"):                    # levers echo_break, probe_guard
         if head.startswith(kind + " "):
             return kind
     match = re.match(r"stop [\d.]+s after (\d+) calls: (.*)", head)
@@ -66,6 +67,31 @@ def unlabelled_controllers(advice: list) -> int:
     return sum(1 for a in advice if "def control" in a.get("text", "") and not _CODE_LABEL.search(a["text"]))
 
 
+_FIELD = re.compile(r"(?m)^\s*(SCREEN|SCORE|PLAN|MODE|ACT)\s*:\s*(.*)$")
+
+
+def reply_fields(text: str) -> dict:
+    """The coach reply's one-line fields, last one winning, as the agent reads them."""
+    return {k: v.strip() for k, v in _FIELD.findall(text or "")}
+
+
+def repeated_replies(advice: list) -> int:
+    """Replies whose SCREEN, SCORE, PLAN and ACT equal the reply before (F38); the lever echo_break acts on these."""
+    keys = [" | ".join(re.sub(r"\s+", " ", f.get(k, "")[:300]).strip().lower() for k in ("SCREEN", "SCORE", "PLAN", "ACT"))
+            for f in (reply_fields(a.get("text", "")) for a in advice)]
+    return sum(1 for prev, key in zip(keys, keys[1:]) if key == prev and key.strip(" |"))
+
+
+def turn_pace(advice: list) -> tuple:
+    """(replies that chose turns mode, moves in their ACT lines); waits are not moves (F39)."""
+    replies = moves = 0
+    for f in (reply_fields(a.get("text", "")) for a in advice):
+        if f.get("MODE", "").lower().startswith("turn"):
+            replies += 1
+            moves += sum(1 for op in f.get("ACT", "").split(";") if op.strip() and not op.strip().lower().startswith("wait"))
+    return replies, moves
+
+
 def summarise(row: dict) -> dict:
     shares = mode_shares(row.get("modes") or [])
     kinds = Counter(event_kind(e) for e in row.get("ctl_events") or [])
@@ -76,6 +102,8 @@ def summarise(row: dict) -> dict:
             "ctl_share": shares.get("ctl", 0.0), "shares": shares, "events": dict(kinds),
             "coach_replies": len(row.get("advice") or []),
             "unlabelled": unlabelled_controllers(row.get("advice") or []),
+            "repeated": repeated_replies(row.get("advice") or []),
+            "turn_pace": turn_pace(row.get("advice") or []),
             "ctl_calls_per_run": calls, "motion_counts": row.get("motion_counts")}
 
 
@@ -97,6 +125,14 @@ def report(rows: list) -> str:
             out.append(f"{'':20s} keep_best: best controller put back {s['events'].get('best back', 0)}, "
                        f"new code held off {s['events'].get('held', 0)}, "
                        f"dismissed after earning nothing {s['events'].get('best dismissed', 0)}")
+        if s["repeated"] >= 2 or "echo break" in s["events"]:
+            out.append(f"{'':20s} the coach repeated its previous reply {s['repeated']} times; "
+                       f"echo_break acted {s['events'].get('echo break', 0)} times")
+        if "probe guard" in s["events"]:
+            out.append(f"{'':20s} probe_guard: blind probes withheld in {s['events']['probe guard']} still spells")
+        if s["turn_pace"][0] >= 3:
+            out.append(f"{'':20s} turns mode: {s['turn_pace'][0]} replies, "
+                       f"{s['turn_pace'][1] / s['turn_pace'][0]:.1f} moves per reply")
         if s["motion_counts"]:
             out.append(f"{'':20s} motion cues: {s['motion_counts']}")
     return "\n".join(out)

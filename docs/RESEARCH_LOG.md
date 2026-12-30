@@ -597,7 +597,7 @@ No GPU and no download: this reads the traces of runs P1 (14 games) and K1 (32 g
 - **F39. Group C is limited by how fast the agent moves, and that can be counted.**
   - Share of game time in `turn-wait`: klondike 96%, black_hole_square 94%, puttlab 72%, a_dark_room 76% and 83% in its two turn-mode plays.
   - black_hole_square: 27 coach replies in 10 minutes, one every 22 s; 6 puzzles solved, each reply playing at most 3 clicks.
-  - klondike: 106 replies, 4 points.
+  - klondike: 106 replies, 4 points. (Corrected in F43: klondike is held back by failed inputs, not by pace.)
 - **F40. The agent's own "unstick" probes disturb games that are meant to stand still.** a_dark_room's worst play (0.047) spent 18% of the game in unstick probes; a "restart the game?" dialog and a sound dialog appeared in it, and the reader's last value and best were both 0, which points to a restarted page. Other plays with unstick time: a_dark_room 9%, canvas_td 8%, progress_knight 6%.
 - **F41. Other blocking screens, each seen once:** bounce_back sat 40 s on "Game Over! Press Escape" while its controller clicked at enemies; canvas_cruiser froze with the race clock stopped at 414 s, first reported 466 s into the game and still frozen at the end, after the agent had tried Escape, P and R; a_dark_room ended one play on an event dialog with "all clicks failing".
 - **F42. The coach's `SCORE:` line is not the score in 5 of 14 games** (extends F32): elematter (waves; the reader counts something else), canvas_cruiser ("?" or lap and position), space_huggers (kills and lives; the reader counts 100 per level plus kills), a_dark_room (wood), bounce_back in one play ("1000" while the reader showed 0).
@@ -613,3 +613,57 @@ Ordered by how much of the lost score each cause covers and how checkable a fix 
 5. **Group B has no cheap general fix.** Each game needs its own reading of the screen (the 2048 board, the rhythm lanes). This is probably where the leaders' margin comes from, and it is the open question for the forum reading.
 
 None of this is built. Items 1 to 3 are small and can be built and unit-tested on CPU; measuring them on real games needs a GPU run and a go-ahead.
+
+## Day 3, second part (2026-12-30): three levers from the stall sort, built switched off
+
+No GPU run. Built on CPU, unit-tested on stand-ins for the agent, and added to the notebook with their switches off, so the notebook plays as before.
+
+### A correction first
+
+- **F43. Pace is the limit in fewer turn games than F39 said.** Counted from the coach's replies in the six group C games:
+
+| game (play) | replies | moves per reply | replies reporting a failed input | reply every |
+|---|---|---|---|---|
+| black_hole_square | 27 | 3.8 | 0 | 22 s |
+| klondike | 106 | 1.3 | 43 | 5 s |
+| puttlab | 45 | 1.1 | 16 | 11 s |
+| a_dark_room, turn mode (2 plays) | 60, 48 | 1.3, 1.1 | 14, 18 | 8 s |
+
+  - black_hole_square is limited by pace: every input works and a reply takes 22 s.
+  - klondike and puttlab are limited by inputs that do not land (drags that miss the card or the ball): 41% and 36% of their replies report one. More moves per minute would not fix that.
+  - In four of these five plays the coach plays about one move per reply, which is what the pace lever acts on.
+
+### The levers
+
+| lever | acts on | what it does when on | how a trace shows it |
+|---|---|---|---|
+| `echo_break` | F38 | After 3 replies in a row with the same `SCREEN`, `SCORE`, `PLAN` and `ACT`: the next request carries a warning saying so, and the coach's conversation starts afresh, so the copies are no longer in front of it. Its journal of the game stays, with one copy of the repeated reply. Every further equal reply acts again. | `echo break` events; the count of repeated replies |
+| `probe_guard` | F40 | The blind "unstick" clicks and key taps are withheld while the coach's latest reply, at most 75 s old, clicks or drags itself or chose turns mode. The actor plays that step instead. Mouse aim in a shooter (`hold d+Mouse x y`) does not count. | `probe guard` events; the `unstick` share of game time |
+| `turn_pace` | F39, F43 | From the third turn reply on, while the coach averages under two moves a reply, its turn-mode status line gives the measured pace and asks for every sure move in one `ACT`. | moves per turn reply |
+
+- **Where they are:** `tools/levers.py` (all three ours), in the default build with `ECHO_BREAK`, `PROBE_GUARD` and `TURN_PACE` set to `False`. `tools/trace_report.py` now prints repeated replies, withheld probes and moves per turn reply for every traced game, lever on or off.
+- **Tests:** 9 new tests on the levers and 2 on the trace report. They cover each rule, each "switched off leaves the base's decision" edit, and that the names the levers use exist in the base.
+
+### What the rules would have done on the 46 traced games
+
+These are counts of where each rule's condition was met in games played without the levers. They say the rules aim at the right places; they do not say what the score would have been.
+
+- **`echo_break`:** met in 4 of 46 plays, exactly the four of F38 (first at 63 s, 95 s, 122 s and 171 s into the game), and in no other play.
+- **`probe_guard`:** 535 of the 771 unstick probes would have been withheld: a_dark_room 304 of 360, canvas_td 97 of 117, puttlab 47 of 47, canvas_cruiser 30 of 41, progress_knight 27 of 90.
+- **`turn_pace`:** the note would have shown in klondike, puttlab and both turn-mode plays of a_dark_room, and not in black_hole_square.
+
+### Limits known before measuring
+
+- **`echo_break`:** the coach samples its replies (temperature 0.6), so the repetition comes from what it has in front of it, and a fresh conversation should break it; whether the new reply is any better is not known. The first request after a break is longer (the brief and journal again) and loses the cached prefix once.
+- **`probe_guard`:** on a real menu where the coach's own click keeps missing, the probes no longer come to the rescue until the coach switches to keys. In progress_knight most probes would still run, because the coach's replies there carry no click.
+- **`turn_pace`:** it is a sentence in the prompt. The coach may ignore it, or chain moves it is not sure of. It does nothing about failed inputs, the larger problem in klondike and puttlab (F43).
+
+### How they would be measured
+
+One session, one pass each with the lever off and on, on the games where each acts, judged by the trace counts above and not by the eight-game mean (F29, F30):
+
+- `echo_break`: canvas_cruiser and bounce_back. Needs the repetition to occur, which it did in 4 of 10 plays of these two games.
+- `probe_guard`: a_dark_room, canvas_td, puttlab.
+- `turn_pace`: klondike, puttlab, a_dark_room, black_hole_square.
+
+Not started: it needs a GPU run and a go-ahead. The notebook on Kaggle is unchanged (version 5).

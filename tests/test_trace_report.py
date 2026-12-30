@@ -51,3 +51,31 @@ def test_keep_best_events_are_counted():
     events = tr.summarise(row)["events"]
     assert events["best back"] == 1 and events["held"] == 1 and events["best dismissed"] == 1 and events["start"] == 1
     assert "best controller put back 1, new code held off 1, dismissed after earning nothing 1" in tr.report([row])
+
+
+def _reply(screen, act, mode="live", score="5"):
+    return {"t": 0.0, "text": f"SCREEN: {screen}\nSCORE: {score}\nPLAN: go on\nMODE: {mode}\nACT: {act}\nCODE: none"}
+
+
+def test_repeated_replies_and_the_levers_that_act_on_them_are_counted():
+    advice = [_reply("car on grass", "hold ArrowUp")] * 5 + [_reply("car on road", "hold ArrowUp")]
+    row = {"game": "g", "repeat": 0, "arm": "echo", "score": 0.1, "raw_best": 1, "modes": [[0, "act"]], "advice": advice,
+           "ctl_events": ["echo break 40.0s: 3 replies in a row were the same",
+                          "probe guard 80.0s: blind probes withheld, the coach is using the mouse or turns"]}
+    s = tr.summarise(row)
+    assert s["repeated"] == 4 and s["events"]["echo break"] == 1 and s["events"]["probe guard"] == 1
+    text = tr.report([row])
+    assert "repeated its previous reply 4 times; echo_break acted 1 times" in text
+    assert "blind probes withheld in 1 still spells" in text
+    quiet = dict(row, advice=advice[-2:], ctl_events=[])
+    assert "repeated its previous reply" not in tr.report([quiet]) and "probe_guard" not in tr.report([quiet])
+
+
+def test_turn_pace_counts_moves_per_turn_reply():
+    advice = [_reply("board", "click 10 10; wait 300; click 20 20; drag 1 1 2 2", mode="turns"),
+              _reply("board", "click 10 10", mode="turns"), _reply("board", "click 5 5", mode="Turns"),
+              _reply("board", "tap a; tap b", mode="live")]
+    assert tr.turn_pace(advice) == (3, 5)
+    row = {"game": "g", "repeat": 0, "arm": None, "score": 0.1, "raw_best": 1, "modes": [[0, "turn-wait"]],
+           "advice": advice, "ctl_events": []}
+    assert "turns mode: 3 replies, 1.7 moves per reply" in tr.report([row])

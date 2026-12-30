@@ -502,15 +502,195 @@ KEEP_BEST = Lever(
     ],
 )
 
+_OURS = "https://github.com/Aeterna-Data-AI-ML-Research/Generalist-Gaming-Agent/blob/main/docs/RESEARCH_LOG.md"
+
+_ECHO_BREAK_METHODS = r"""    # -- lever echo_break (ours) --------------------------------------------------------------------------
+    def _echo_key(self, f):
+        return ' | '.join(re.sub(r'\s+', ' ', str(f.get(k, ''))[:300]).strip().lower()
+                         for k in ('SCREEN', 'SCORE', 'PLAN', 'ACT'))
+
+    def _echo_seen(self, fields):
+        # One coach reply. The coach's conversation holds its earlier replies, and it sometimes copies the last
+        # one word for word for minutes (research log F38). After ECHO_BREAK_N equal replies in a row: say so in
+        # the next request, and start its conversation afresh so the copies are no longer in front of it. Its
+        # memory of the game stays: the journal goes into the next request, with one copy of the repeated reply.
+        try:
+            key = self._echo_key(fields)
+            if not key.strip(' |'):
+                return
+            self.echo_n = self.echo_n + 1 if key == self.echo_key else 1
+            self.echo_key = key
+            if self.echo_n < ECHO_BREAK_N:
+                return
+            self.echo_warn = self.echo_n
+            self.convo = CoachConvo()
+            same = [i for i, (_, f) in enumerate(self.journal) if self._echo_key(f) == key]
+            for i in reversed(same[:-1]):
+                del self.journal[i]
+            self.ctl_events.append(f'echo break {self.last_elapsed:.1f}s: {self.echo_n} replies in a row were the same')
+        except Exception as e:
+            print('echo_break error:', repr(e)[:160])
+
+    def _echo_note(self):
+        n, self.echo_warn = self.echo_warn, 0
+        return (f'WARNING: your last {n} replies were word for word the same, so nothing new was tried and nothing '
+                'changed. Do not send that reply again. Look at the NOW screenshot as if for the first time, say '
+                'what is really there, and try something clearly different: another direction or key, a visible '
+                'button, or a different controller.')
+
+"""
+
+ECHO_BREAK = Lever(
+    name="echo_break",
+    switch="ECHO_BREAK",
+    who="ours",
+    source=_OURS,
+    summary="Coach: when three replies in a row are word for word the same, the next request says so and the "
+            "coach's conversation starts afresh (its journal of the game stays). Ours, after research log F38. "
+            "Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: break a repeated reply (ours; research log F38) --------------------------------------------\n"
+            "ECHO_BREAK = False        # when the coach sends the same reply again and again, say so and clear its conversation\n"
+            "ECHO_BREAK_N = 3          # ... once this many replies in a row are the same (SCREEN, SCORE, PLAN and ACT)\n"),
+        ("        self.unstick_i = 0\n",
+         "        self.unstick_i = 0\n"
+         "        self.echo_key, self.echo_n, self.echo_warn = '', 0, 0   # lever echo_break: see _echo_seen\n"),
+        ("        if notes:\n"
+         "            self.notes = '\\n'.join(notes)\n",
+         "        if notes:\n"
+         "            self.notes = '\\n'.join(notes)\n"
+         "        if ECHO_BREAK:\n"
+         "            self._echo_seen(fields)\n"),
+        ("        w = self._warnings(refused, _screen_key(self.prev_small))\n",
+         "        if ECHO_BREAK and self.echo_warn:\n"
+         "            text.append(self._echo_note())\n"
+         "        w = self._warnings(refused, _screen_key(self.prev_small))\n"),
+        ("    def _journal_text(self, el):\n",
+         _ECHO_BREAK_METHODS + "    def _journal_text(self, el):\n"),
+    ],
+)
+
+_PROBE_GUARD_METHODS = r"""    # -- lever probe_guard (ours) -------------------------------------------------------------------------
+    def _pg_seen(self, fields):
+        # One coach reply: is the coach pointing at things itself (clicks, drags), or playing in turns mode?
+        # Then a still screen is how the game looks, and the blind "unstick" clicks and key taps only disturb
+        # it: in a text game they opened a restart dialog (research log F40).
+        try:
+            ops = parse_program('ACT: ' + fields['ACT']) if fields.get('ACT') else []
+            mode = re.sub(r'[^a-z]', ' ', fields.get('MODE', '').lower()).split()
+            self.pg_on = (any(o.get('op') in ('click', 'clicks', 'drag') for o in ops)
+                          or bool(mode and mode[0].startswith('turn')))
+            self.pg_t = self.last_elapsed
+        except Exception as e:
+            print('probe_guard error:', repr(e)[:160])
+
+    def _pg_holds(self, el):
+        # Called when a blind probe is due: True withholds it, and the actor plays this step instead.
+        if not (self.pg_on and 0.0 <= el - self.pg_t <= PROBE_GUARD_FRESH_S):
+            return False
+        self.pg_n += 1
+        if self.frozen == UNSTICK_AFTER:      # once per still spell
+            self.ctl_events.append(f'probe guard {el:.1f}s: blind probes withheld, the coach is using the mouse or turns')
+        return True
+
+"""
+
+PROBE_GUARD = Lever(
+    name="probe_guard",
+    switch="PROBE_GUARD",
+    who="ours",
+    source=_OURS,
+    summary="Unstick: no blind clicks and key taps on a still screen while the coach's latest reply, at most "
+            "75 s old, clicks or drags itself or chose turns mode. Ours, after research log F40. Switched off "
+            "until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: no blind probes in still games (ours; research log F40) -------------------------------------\n"
+            "PROBE_GUARD = False          # withhold the scripted unstick probes while the coach steers with the mouse or in turns mode\n"
+            "PROBE_GUARD_FRESH_S = 75.0   # ... and its last reply is at most this old (game seconds)\n"),
+        ("        self.scores = deque(maxlen=6)\n",
+         "        self.scores = deque(maxlen=6)\n"
+         "        self.pg_on, self.pg_t, self.pg_n = False, 0.0, 0   # lever probe_guard: see _pg_seen\n"),
+        ("        sc = fields.get('SCORE', '').strip()\n",
+         "        if PROBE_GUARD:\n"
+         "            self._pg_seen(fields)\n"
+         "        sc = fields.get('SCORE', '').strip()\n"),
+        ("        if (self.frozen >= UNSTICK_AFTER and self.frozen % 2 == 0\n"
+         "                and (coach_reads_menu(self.notes) or (self.frozen >= 60 and self.frozen % 8 == 0))):\n",
+         "        if (self.frozen >= UNSTICK_AFTER and self.frozen % 2 == 0\n"
+         "                and (coach_reads_menu(self.notes) or (self.frozen >= 60 and self.frozen % 8 == 0))\n"
+         "                and not (PROBE_GUARD and self._pg_holds(el))):\n"),
+        ("    def _read_advice(self, out, el, *, allow_actions=True):\n",
+         _PROBE_GUARD_METHODS + "    def _read_advice(self, out, el, *, allow_actions=True):\n"),
+    ],
+)
+
+_TURN_PACE_METHODS = r"""    # -- lever turn_pace (ours) ---------------------------------------------------------------------------
+    def _tp_played(self, ops, el):
+        self.tp_ops += sum(1 for o in ops if o.get('op') not in ('wait', 'clear', 'move'))
+        if self.tp_t0 is None:
+            self.tp_t0 = el
+
+    def _tp_note(self, el):
+        # Turns mode: a reply takes several seconds however many moves its ACT carries, and in three of five
+        # traced turn games the coach played about one move a reply (research log F39, F43).
+        try:
+            n = self.turn_moves
+            if n < TURN_PACE_AFTER or self.tp_t0 is None or self.tp_ops >= TURN_PACE_BELOW * n:
+                return ''
+            mins = max(el - self.tp_t0, 1.0) / 60.0
+            return (f' Pace: {self.tp_ops} moves in {n} replies, {self.tp_ops / mins:.0f} moves a minute. A reply '
+                    'takes several seconds however long its ACT is: put every move you are already sure of into '
+                    'one ACT, separated by ; and keep for the next reply only moves whose result you must see first.')
+        except Exception as e:
+            print('turn_pace error:', repr(e)[:160])
+            return ''
+
+"""
+
+TURN_PACE = Lever(
+    name="turn_pace",
+    switch="TURN_PACE",
+    who="ours",
+    source=_OURS,
+    summary="Turns mode: from the third turn reply on, while the coach averages under two moves a reply, its "
+            "status line gives its measured pace and asks for every sure move in one ACT. Ours, after research "
+            "log F39 and F43. Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: pace in turns mode (ours; research log F39, F43) --------------------------------------------\n"
+            "TURN_PACE = False         # turns mode: tell the coach its pace and ask for longer ACT lines\n"
+            "TURN_PACE_AFTER = 3       # ... from this many turn replies on\n"
+            "TURN_PACE_BELOW = 2.0     # ... while it averages fewer moves than this per reply\n"),
+        ("        self.last_prog_s = 0.0\n",
+         "        self.last_prog_s = 0.0\n"
+         "        self.tp_ops, self.tp_t0 = 0, None   # lever turn_pace: moves played in turns mode, and since when\n"),
+        ("                ops, self.turn_ops = self.turn_ops, None\n",
+         "                ops, self.turn_ops = self.turn_ops, None\n"
+         "                if TURN_PACE:\n"
+         "                    self._tp_played(ops, el)\n"),
+        ("                 'the game since your last reply.')\n",
+         "                 'the game since your last reply.')\n"
+         "            if TURN_PACE:\n"
+         "                t += self._tp_note(el)\n"),
+        ("    def _convo_trim(self, info, el):\n",
+         _TURN_PACE_METHODS + "    def _convo_trim(self, info, el):\n"),
+    ],
+)
+
 LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED,
-                                          KEEP_BEST)}
+                                          KEEP_BEST, ECHO_BREAK, PROBE_GUARD, TURN_PACE)}
 # What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
 # log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
 # keep_best (ours, 2026-12-29) is built in but switched off: nothing has measured it yet. With its switch off
 # the agent behaves as without it; a research copy turns it on with SCORE_ARMS or --patch.
-DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best"]
+# echo_break, probe_guard and turn_pace (ours, 2026-12-30, after the stall sort of research log F34 to F43) are
+# built in switched off as well: unit-tested on stand-ins, not yet run on a game.
+DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best",
+           "echo_break", "probe_guard", "turn_pace"]
 # levers of DEFAULT whose switch is False in the built notebook
-BUILT_OFF = ["keep_best"]
+BUILT_OFF = ["keep_best", "echo_break", "probe_guard", "turn_pace"]
 
 
 def apply(cells: list, names: list) -> list:
