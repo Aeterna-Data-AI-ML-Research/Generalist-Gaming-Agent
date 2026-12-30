@@ -679,18 +679,196 @@ TURN_PACE = Lever(
     ],
 )
 
+DIGIT_KEYS = Lever(
+    name="digit_keys",
+    switch="DIGIT_KEYS",
+    who="goodpjw2008",
+    source="https://www.kaggle.com/code/goodpjw2008/gga-many-versions-no-clear-gain",
+    summary="Commands: 'tap 1' presses the 1 key. The base tells the model that digits are keys, then reads a "
+            "lone digit as a repeat count and drops the command; in our traced tower-defence plays that lost all "
+            "61 number-key presses (research log F44). The fix is goodpjw2008's (`OURS_DIGIT_KEYS`), written here "
+            "in our own words; 'tap =' (the base strips '=' as punctuation; 4 lost presses) is our addition.",
+    edits=[
+        _switches(
+            "\n# ---- lever: number keys (after goodpjw2008; research log F44) ----------------------------------------\n"
+            "DIGIT_KEYS = True        # 'tap 1' and 'hold 2 300' press that number key; 'tap =' presses '='\n"),
+        ("        verb = toks[0].lower().rstrip(':')\n"
+         "        args = toks[1:]\n"
+         "        nums = [float(a) for a in args if _NUM.match(a)]\n",
+         "        verb = toks[0].lower().rstrip(':')\n"
+         "        args = toks[1:]\n"
+         "        if DIGIT_KEYS and verb in ('tap', 'press', 'key', 'hold', 'keys'):\n"
+         "            # 'tap =', 'tap = 2': the line above turned '=' into a space\n"
+         "            _eq = (re.fullmatch(r'\\s*\\S+\\s+=(?:\\s+(\\d+))?\\s*', part)\n"
+         "                   if verb not in ('hold', 'keys') else None)\n"
+         "            if _eq:\n"
+         "                args = ['='] + ([_eq.group(1)] if _eq.group(1) else [])\n"
+         "            elif args and re.fullmatch(r'\\d', args[0]):\n"
+         "                # 'tap 1', 'tap 1 3', 'hold 2 300': one digit straight after the verb is the key. Without\n"
+         "                # this it is read as a count with no key, and the command is dropped.\n"
+         "                args = ['Digit' + args[0]] + args[1:]\n"
+         "        nums = [float(a) for a in args if _NUM.match(a)]\n"),
+    ],
+)
+
+FINE_DRAG = Lever(
+    name="fine_drag",
+    switch="FINE_DRAG",
+    who="dosjannazirbayev",
+    source="https://www.kaggle.com/code/dosjannazirbayev/notebook47bfca4f36",
+    summary="Drags: the pointer moves once a frame in steps of about 20 pixels after a 100 ms press, as the "
+            "harness's own drag tool does (which the base never calls: it looks for parameters named x1, y1). "
+            "The base plays every drag as six jumps of 30 ms each, whatever its length. The idea of more steps "
+            "for a longer drag is dosjannazirbayev's (`V34_DRAG_FIX`); the timing here is ours, bounded so that "
+            "the drag ends inside the 1.5 s the agent leaves a program alone. Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: drags in small steps (after dosjannazirbayev; research log F45) ----------------------------\n"
+            "FINE_DRAG = False        # a drag moves once a frame in short steps, as the harness's own drag tool does\n"
+            "FINE_DRAG_PX = 20        # ... of about this many pixels (the harness's DRAG_STEP_PX)\n"
+            "FINE_DRAG_MAX = 24       # ... but at most this many moves, so the longest drag takes 1.45 s\n"),
+        ("                add([], [], 30, (x1, y1)); add([], ['left'], 60, (x1, y1))\n"
+         "                for j in range(1, 7):\n"
+         "                    add([], ['left'], 30, (x1 + (x2 - x1) * j // 6, y1 + (y2 - y1) * j // 6))\n"
+         "                add([], ['left'], 60, (x2, y2)); add([], [], 30)\n",
+         "                if FINE_DRAG:\n"
+         "                    _n = int(_clamp(_math.ceil(_math.hypot(x2 - x1, y2 - y1) / FINE_DRAG_PX), 6, FINE_DRAG_MAX))\n"
+         "                    add([], [], 50, (x1, y1)); add([], ['left'], 100, (x1, y1))\n"
+         "                    for j in range(1, _n + 1):\n"
+         "                        add([], ['left'], 50, (x1 + (x2 - x1) * j // _n, y1 + (y2 - y1) * j // _n))\n"
+         "                    add([], ['left'], 50, (x2, y2)); add([], [], 50)\n"
+         "                else:\n"
+         "                    add([], [], 30, (x1, y1)); add([], ['left'], 60, (x1, y1))\n"
+         "                    for j in range(1, 7):\n"
+         "                        add([], ['left'], 30, (x1 + (x2 - x1) * j // 6, y1 + (y2 - y1) * j // 6))\n"
+         "                    add([], ['left'], 60, (x2, y2)); add([], [], 30)\n"),
+    ],
+)
+
+# ---- three changes from jiaweiliu159's build (research log F46) -----------------------------------------------
+_JIAWEI = "https://www.kaggle.com/code/jiaweiliu159/gga-0429-p0-s3f"
+
+THINK_TIERS = Lever(
+    name="think_tiers",
+    switch="THINK_TIERS",
+    who="jiaweiliu159",
+    source=_JIAWEI,
+    summary="The coach's reasoning allowance depends on the call: 600 tokens for a game's first reply, so that a plan "
+            "and a first controller arrive early; 1,300 while a controller runs or in turns mode and nothing is wrong; "
+            "the base's 2,000 otherwise (frozen screen, repeated inputs, a refused input, or neither controller nor "
+            "turns mode). The base passes one allowance to every call. One of three changes that set jiaweiliu159's "
+            "build (five leaderboard reads, mean 0.387) apart from the build goodpjw2008 read 25 times (mean 0.366). "
+            "Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: the coach's reasoning allowance by kind of call (after jiaweiliu159; research log F46) ------\n"
+            "THINK_TIERS = False      # a short first reply, a medium one while a controller or turns mode is going well\n"
+            "THINK_FIRST = 600        # ... reasoning tokens for a game's first coach reply (the base: COACH_THINK)\n"
+            "THINK_ROUTINE = 1300     # ... for a call while a controller runs or in turns mode, with nothing wrong\n"),
+        ("            return self._converse(convo, system, images, text, prefill, max_new)\n",
+         "            return self._converse(convo, system, images, text, prefill, max_new, think=budget)\n"),
+        ("    def _converse(self, convo, system, images, text, prefill, max_new):\n",
+         "    def _converse(self, convo, system, images, text, prefill, max_new, think=None):\n"),
+        ("'max_tokens': COACH_THINK + int(max_new),\n",
+         "'max_tokens': (int(think) if THINK_TIERS and think is not None else COACH_THINK) + int(max_new),\n"),
+        ("        self._convo_trim(info, el)\n",
+         "        self._convo_trim(info, el)\n"
+         "        _think = None                       # None: the base's one allowance, COACH_THINK\n"
+         "        if THINK_TIERS:\n"
+         "            _going = (self.ctl is not None and self.ctl.on) or bool(self.turn_hold)\n"
+         "            if self.convo.turns == 0:\n"
+         "                _think = THINK_FIRST\n"
+         "                text.append('FIRST REPLY: answer quickly with your best SCREEN, PLAN and ACT (and a CODE '\n"
+         "                            'controller if this is a fast game). You can plan more deeply in your next reply.')\n"
+         "            elif _going and not (self.frozen >= 3 or self._looping() or refused):\n"
+         "                _think = THINK_ROUTINE\n"
+         "                text.append('The game is running: keep your reasoning short, so that your answer comes quickly.')\n"),
+        ("                None, self.convo)\n",
+         "                _think, self.convo)\n"),
+    ],
+)
+
+CONTROLLER_FIRST = Lever(
+    name="controller_first",
+    switch="CONTROLLER_FIRST",
+    who="jiaweiliu159",
+    source=_JIAWEI,
+    summary="One more paragraph in the coach's instructions: in a fast real-time game, write a controller in the first "
+            "reply instead of playing tap by tap, and renew or simplify it when it fails; no controller for menus, "
+            "puzzles, turn-based, idle and management games. The idea is jiaweiliu159's (`CONTROLLER_FIRST`); the "
+            "wording is ours. Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: a controller in the first reply of a fast game (after jiaweiliu159; research log F46) -------\n"
+            "CONTROLLER_FIRST = False  # the coach's instructions gain the paragraph below\n"
+            "_CTL_FIRST = ('\\nCONTROLLER FIRST: in a fast real-time game (action, shooter, dodging, runner, racing, paddle '\n"
+            "              'or catcher, flying) do not play tap by tap. Write a CODE controller in your first reply. It '\n"
+            "              'runs every 0.2 s: find the player and the targets by colour, move toward or away, aim and '\n"
+            "              'fire, and return DONE on a menu, on a new level, or when those objects are gone. When it '\n"
+            "              'fails, renew it or make it simpler. Menus, puzzles, turn-based, idle and management games: '\n"
+            "              'CODE: none.')\n"),
+        ("        return (SYSTEM_PLAN, [im for _, im in imgs],",
+         "        return (SYSTEM_PLAN + (_CTL_FIRST if CONTROLLER_FIRST else ''), [im for _, im in imgs],"),
+    ],
+)
+
+CTL_REPAIR = Lever(
+    name="ctl_repair",
+    switch="CTL_REPAIR",
+    who="jiaweiliu159",
+    source=_JIAWEI,
+    summary="When a controller is dropped for errors, or the coach's new one is rejected, and no controller is "
+            "running, the coach is asked again within 3 s instead of at its next regular turn, up to twice in a row. "
+            "The request already says why the controller failed (the base does that). The base waits for the next "
+            "plan interval, so a fast game is played tap by tap meanwhile. jiaweiliu159's `OURS_CTL_REPAIR`, on "
+            "lightningv08's idea of repairing a controller mid-game; written here against our build. Switched off "
+            "until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: ask again at once after a failed controller (after jiaweiliu159; research log F46) ----------\n"
+            "CTL_REPAIR = False       # a dropped or rejected controller brings the next coach request forward\n"
+            "CTL_REPAIR_S = 3.0       # ... if it failed at most this many seconds ago\n"
+            "CTL_REPAIR_TRIES = 2     # ... and at most this many times in a row without a working controller\n"),
+        ("        self.ctl_note = ''                  # why the last controller was rejected or dropped (told to the coach)\n",
+         "        self.ctl_note = ''                  # why the last controller was rejected or dropped (told to the coach)\n"
+         "        self.ctl_note_t = -1e9              # when that happened (the window of ctl_repair)\n"
+         "        self.ctl_repairs = 0                # failures since the last controller that was taken\n"),
+        ("                     or (self._looping() and since >= T('PLAN_MIN_GAP_S')))\n",
+         "                     or (self._looping() and since >= T('PLAN_MIN_GAP_S'))\n"
+         "                     or (CTL_REPAIR and self.ctl_note and self.ctl_repairs <= CTL_REPAIR_TRIES\n"
+         "                         and el - self.ctl_note_t < CTL_REPAIR_S and not (self.ctl is not None and self.ctl.on)))\n"),
+        ("            self.ctl_note = f'your last controller was dropped: {why}'\n",
+         "            self.ctl_note = f'your last controller was dropped: {why}'\n"
+         "            self.ctl_note_t, self.ctl_repairs = el, self.ctl_repairs + 1\n"),
+        ("            self.ctl_note = f'your last controller was rejected: {err}'\n",
+         "            self.ctl_note = f'your last controller was rejected: {err}'\n"
+         "            self.ctl_note_t, self.ctl_repairs = el, self.ctl_repairs + 1\n"),
+        ("        self.ctl_note = ''\n        self.ctl_cur = self.ctl_prev = None\n",
+         "        self.ctl_note = ''\n        self.ctl_repairs = 0\n        self.ctl_cur = self.ctl_prev = None\n"),
+    ],
+)
+
 LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED,
-                                          KEEP_BEST, ECHO_BREAK, PROBE_GUARD, TURN_PACE)}
+                                          KEEP_BEST, ECHO_BREAK, PROBE_GUARD, TURN_PACE, DIGIT_KEYS, FINE_DRAG,
+                                          THINK_TIERS, CONTROLLER_FIRST, CTL_REPAIR)}
 # What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
 # log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
 # keep_best (ours, 2026-12-29) is built in but switched off: nothing has measured it yet. With its switch off
 # the agent behaves as without it; a research copy turns it on with SCORE_ARMS or --patch.
 # echo_break, probe_guard and turn_pace (ours, 2026-12-30, after the stall sort of research log F34 to F43) are
 # built in switched off as well: unit-tested on stand-ins, not yet run on a game.
+# digit_keys and fine_drag (2026-12-30, from the survey of all public notebooks, research log F44 and F45):
+# digit_keys is a parser fix and is switched on (with it off, the model's number-key presses are thrown away);
+# fine_drag changes how every drag is played and stays switched off until it is measured.
+# think_tiers, controller_first and ctl_repair (2026-12-30, research log F46) are the three changes that set
+# jiaweiliu159's build apart from the one goodpjw2008 read 25 times. Built in switched off: the evidence is five
+# leaderboard reads on another account, with no control on the same days, and we have run none of them on a game.
 DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best",
-           "echo_break", "probe_guard", "turn_pace"]
+           "echo_break", "probe_guard", "turn_pace", "digit_keys", "fine_drag",
+           "think_tiers", "controller_first", "ctl_repair"]
 # levers of DEFAULT whose switch is False in the built notebook
-BUILT_OFF = ["keep_best", "echo_break", "probe_guard", "turn_pace"]
+BUILT_OFF = ["keep_best", "echo_break", "probe_guard", "turn_pace", "fine_drag",
+             "think_tiers", "controller_first", "ctl_repair"]
 
 
 def apply(cells: list, names: list) -> list:

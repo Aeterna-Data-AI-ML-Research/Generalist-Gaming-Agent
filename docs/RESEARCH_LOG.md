@@ -692,3 +692,40 @@ The owner approved this one run: seven games, four passes, about 4.8 GPU hours.
 - **Not retried:** a quota refusal does not clear by waiting a few minutes, unlike the two-session limit.
 - **Ready to go:** the research copy is built in `runs/notebooks/gga-research-a/` (50 cells, all code cells parse, the three switches `False` with `SCORE_ARMS` turning them on in the `fix` passes). The protocol above stands unchanged for when it runs.
 - **What the quota also blocks:** saving a new version of `gga-submission`, since a saved version runs on GPU. Submitting an existing version is done by the competition's own rerun.
+
+## Day 3, fourth part (2026-12-30): every public notebook and the forum
+
+The owner asked whether any public notebook or discussion holds a merge we are missing. The full account is the last section of `docs/PUBLIC_NOTEBOOKS.md`; this part records what it changed here. No GPU was used and nothing was uploaded or submitted.
+
+### Findings
+
+- **F44. The base throws away number-key presses.** Its command list offers the model the keys `1 2 ...`, but `tap 1` is read as a count with no key and yields no command. In our 46 traced plays (5,860 command parts) 61 `tap <digit>` and 4 `tap =` were dropped, all 61 in the tower-defence game, in replies such as `tap 1; click 250 310; click 340 310`: the tower was never selected before the clicks. Five public authors carry a fix. Lever `digit_keys`, **on**. Where it has been read on the leaderboard it shows no gain (goodpjw2008: mean 0.354 over nine reads and over three), so this is a repair, not a claim about the score.
+- **F45. The base never calls the harness's drag tool.** It looks for parameters named `x1, y1`; the tool has `x, y`. Every drag is therefore the base's own sequence: six jumps of 30 ms. In our traces drags do not fail more often than clicks (klondike: a failure is reported after 11 of 41 drags and after 28 of 63 clicks), so there is no evidence it costs points. Lever `fine_drag` plays a drag as the harness's tool would; **off**.
+- **F46. One public build reads above the family's average, and three changes set it apart.** jiaweiliu159: 0.385, 0.394, 0.393, 0.366, 0.395 (mean 0.387). The nearest build with many reads is goodpjw2008's B2: mean 0.366 over 25. The difference between the two builds is a reasoning allowance by kind of coach call (600 / 1,300 / 2,000 tokens), a prompt paragraph asking for a controller in the first reply of a fast game, and an immediate second request after a failed controller. Different accounts, different days, no control arm, and picked as the best of about two hundred authors' reports: a lead, not a result. Levers `think_tiers`, `controller_first`, `ctl_repair`, all **off**.
+- **F47. Our local comparisons played one level per game.** The base's configuration sets the level seed to 0; the evaluation derives one per game from a secret value. Every repeat we have run so far (P1, K1, the night runs) is therefore a repeat of the same level, and the spread we measured leaves out the level-to-level part. New switch `SCORE_SEEDS`: pass k of a comparison plays seed number k, so the arms of one pass share a level and passes differ. `tools/play.py` sets and restores the seed around each game.
+- **F48. Nothing else public is shown to beat the base.** Nine sets of repeat reads by eight authors put this family at 0.352 to 0.376. Changes we have built or considered were measured by others and came out flat: a repeat warning (our `echo_break`), a controller ledger with rollback (our `keep_best`), a start-step cap, coach budgets, a model swap, fine-tuning. Our `motion_cues` is the one form of the earlier-frame idea that did not lose in its author's own test.
+- **F49. The public score of this family is at least half scripted games.** Solvers alone read 0.196 to 0.254; the agent without them 0.125 to 0.199. The private leaderboard has none of the four sample games.
+
+### What was built
+
+| Lever or switch | State in `gga-submission` | Tests |
+|---|---|---|
+| `digit_keys` | on | parse of `tap 1`, `tap 1 3`, `hold 2 300`, `tap =`; every other command unchanged; off equals the base |
+| `fine_drag` | off | step count and total time inside the 1.5 s commit window; off equals the base |
+| `think_tiers` | off | allowance per kind of call; off passes the base's one allowance |
+| `controller_first` | off | the paragraph is added to the coach's instructions only when on |
+| `ctl_repair` | off | the request is brought forward for 3 s, twice in a row at most, never while a controller runs |
+| `SCORE_SEEDS` | `None` (the base's fixed level) | two arms of one pass play the same seed; the seed is restored after the game |
+
+The built notebook has 14 levers, 8 of them switched off. With the switches as built it plays as version 5 (submitted, 0.362) does, except for `digit_keys`.
+
+### What this does not settle
+
+- **No score has been measured for any of it.** The account's weekly GPU quota is used up until Saturday 2027-01-02 00:00 UTC, which blocks both a measurement run and saving a new version of `gga-submission`.
+- **Open defect reports we have not checked** (table in `docs/PUBLIC_NOTEBOOKS.md`): the frozen-screen threshold on small sprites, the actor's history of commands that never ran, controllers that cannot find the player, held attack keys.
+
+### Proposed measurement, not started
+
+- **Run J1** (after the quota returns, needs the owner's go-ahead): the three F46 levers on and off, alternating passes in one session, each pass on its own seed, on the games where the coach writes controllers (canvas_cruiser, radius_raid, zero_volt_x, space_huggers, bounce_back). Judged first by counts in the trace: time to the first running controller, and seconds without a controller after a failure.
+- **A check of `digit_keys`** on canvas_td in the same session: number keys pressed, towers built.
+- **The leaderboard itself is the only measure of a 0.02 difference**, at one read a day: about 15 reads per version (haileycheng's estimate, in line with goodpjw2008's spread).

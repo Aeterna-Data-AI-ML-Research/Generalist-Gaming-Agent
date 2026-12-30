@@ -406,3 +406,179 @@ def test_stall_levers_use_names_the_base_defines():
     for name in ("class CoachConvo", "def parse_program(", "UNSTICK_AFTER = ", "self.ctl_events = [", "self.journal = [",
                  "self.turn_moves", "self.last_elapsed = ", "def _plan_request(self, info, el, refused)"):
         assert name in code, name
+
+
+# ---- levers from the survey of all public notebooks (research log F44, F45) ---------------------------------
+def _digit_args(part, switch_on):
+    import re
+    f = _edit_as_function("digit_keys", "        verb = toks[0]",
+                          "def f(part):\n    toks = re.sub(r'[,()=]', ' ', part).split()\n",
+                          "    return verb, args, nums\n",
+                          re=re, DIGIT_KEYS=switch_on, _NUM=re.compile(r"^-?\d+(?:\.\d+)?$"))
+    return f(part)
+
+
+def test_digit_keys_reads_a_lone_digit_as_the_key():
+    assert _digit_args("tap 1", True) == ("tap", ["Digit1"], [])
+    assert _digit_args("tap 1 3", True) == ("tap", ["Digit1", "3"], [3.0]), "key 1, three times"
+    assert _digit_args("hold 2 300", True) == ("hold", ["Digit2", "300"], [300.0])
+    assert _digit_args("press 0", True)[1] == ["Digit0"]
+    assert _digit_args("tap =", True) == ("tap", ["="], []), "'=' is stripped as punctuation before the lever"
+    assert _digit_args("tap = 2", True) == ("tap", ["=", "2"], [2.0])
+
+
+def test_digit_keys_leaves_every_other_command_alone():
+    for part in ("click 250 310", "clicks 480 520 15", "tap Space 3", "tap w", "hold ArrowRight 500", "wait 300",
+                 "tap 10", "hold 500", "drag 1 2 3 4", "scroll 5 5 300", "tap", "hold", "tap (", "hold ="):
+        assert _digit_args(part, True) == _digit_args(part, False), part
+
+
+def test_digit_keys_switched_off_is_the_base_parse():
+    assert _digit_args("tap 1", False) == ("tap", ["1"], [1.0]), "the base: a count and no key, so no command"
+    assert _digit_args("tap =", False) == ("tap", [], [])
+
+
+def _drag_steps(x1, y1, x2, y2, switch_on):
+    import math
+    steps = []
+    f = _edit_as_function("fine_drag", "                add([], [], 30, (x1, y1))",
+                          "def f(x1, y1, x2, y2):\n", "",
+                          add=lambda keys, buttons, ms, pos=None: steps.append((tuple(buttons), ms, pos)),
+                          _math=math, _clamp=lambda v, lo, hi: max(lo, min(hi, v)),
+                          FINE_DRAG=switch_on, FINE_DRAG_PX=20, FINE_DRAG_MAX=24)
+    f(x1, y1, x2, y2)
+    return steps
+
+
+def test_fine_drag_moves_in_short_steps_and_ends_inside_the_commit_window():
+    for x2, moves in ((100 + 60, 6), (100 + 300, 15), (100 + 480, 24), (100 + 1500, 24)):
+        steps = _drag_steps(100, 200, x2, 200, True)
+        held = [s for s in steps if s[0] == ("left",)]
+        assert steps[0] == ((), 50, (100, 200)) and held[0] == (("left",), 100, (100, 200)), "press where it starts"
+        path = [s[2][0] for s in held[1:-1]]
+        assert len(path) == moves and path[-1] == x2 and path == sorted(path)
+        assert held[-1] == (("left",), 50, (x2, 200)) and steps[-1] == ((), 50, None), "release where it ends"
+        assert all(s[1] >= 50 for s in steps), "every step lasts a frame"
+        assert sum(s[1] for s in steps) <= 1500, "inside COMMIT_MAX_S, so no reply replaces it half way"
+    short = [s[2][0] for s in _drag_steps(100, 200, 400, 200, True) if s[0] == ("left",)][1:-1]
+    assert max(b - a for a, b in zip([100] + short, short)) <= 20
+
+
+def test_fine_drag_switched_off_is_the_base_drag():
+    steps = _drag_steps(100, 200, 700, 200, False)
+    assert [s[1] for s in steps] == [30, 60, 30, 30, 30, 30, 30, 30, 60, 30]
+    assert [s[2][0] for s in steps[2:8]] == [200, 300, 400, 500, 600, 700]
+
+
+@needs_base
+def test_survey_levers_use_names_the_base_defines():
+    cells = base_cells()
+    levers.apply(cells, ["digit_keys", "fine_drag"])
+    code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+    for name in ("import math as _math", "def _clamp(", "_NUM = re.compile(", "COMMIT_MAX_S = 1.5", "def norm_key(",
+                 "elif re.fullmatch(r'digit\\d', low):", "Keys: single characters (w a s d r 1 2 ...)"):
+        assert name in code, name
+
+
+# ---- the three changes from jiaweiliu159's build (research log F46) --------------------------------------------
+def _think_for(switch_on, *, turns=0, ctl_on=False, turn_hold=False, frozen=0, looping=False, refused=False):
+    """The allowance _plan_request passes on, and the request text, for one call."""
+    import types
+    f = _edit_as_function("think_tiers", "        self._convo_trim(info, el)\n", "def f(self, info, el, refused, text):\n",
+                          "    return _think, text\n", THINK_TIERS=switch_on, THINK_FIRST=600, THINK_ROUTINE=1300)
+    agent = types.SimpleNamespace(_convo_trim=lambda info, el: None, convo=types.SimpleNamespace(turns=turns),
+                                  ctl=types.SimpleNamespace(on=ctl_on) if ctl_on is not None else None,
+                                  turn_hold=turn_hold, frozen=frozen, _looping=lambda: looping)
+    return f(agent, {}, 1.0, refused, ["time"])
+
+
+def test_think_tiers_gives_the_first_reply_a_short_allowance_and_a_going_game_a_medium_one():
+    think, text = _think_for(True)
+    assert think == 600 and len(text) == 2 and text[1].startswith("FIRST REPLY: answer quickly")
+    think, text = _think_for(True, turns=3, ctl_on=True)
+    assert think == 1300 and "keep your reasoning short" in text[1]
+    assert _think_for(True, turns=3, turn_hold=True)[0] == 1300
+    assert _think_for(True, turns=3, ctl_on=None, turn_hold=True)[0] == 1300, "turns mode without any controller"
+    # something is wrong, or nothing is going: the base's full allowance and no extra sentence
+    for wrong in ({"frozen": 3}, {"looping": True}, {"refused": True}):
+        assert _think_for(True, turns=3, ctl_on=True, **wrong) == (None, ["time"]), wrong
+    assert _think_for(True, turns=3) == (None, ["time"])
+
+
+def test_think_tiers_switched_off_is_the_base_allowance():
+    for kw in ({}, {"turns": 3, "ctl_on": True}):
+        assert _think_for(False, **kw) == (None, ["time"])
+    for switch_on, think, want in ((False, 600, 3000), (True, None, 3000), (True, 600, 1600), (True, 1300, 2300)):
+        f = _edit_as_function("think_tiers", "'max_tokens': COACH_THINK", "def f(think, max_new):\n    return {\n",
+                              "    }['max_tokens']\n", THINK_TIERS=switch_on, COACH_THINK=2000)
+        assert f(think, 1000) == want
+
+
+def test_controller_first_adds_its_paragraph_to_the_coach_instructions_only_when_on():
+    lever = levers.LEVERS["controller_first"]
+    env = {}
+    exec(next(new for old, new in lever.edits if old == levers._SWITCH_ANCHOR)[len(levers._SWITCH_ANCHOR):], env)
+    para = env["_CTL_FIRST"]
+    assert env["CONTROLLER_FIRST"] is False and para.startswith("\nCONTROLLER FIRST: in a fast real-time game")
+    assert "CODE controller in your first reply" in para and para.endswith("CODE: none.")
+    for switch_on, want in ((False, "BASE"), (True, "BASE" + para)):
+        f = _edit_as_function("controller_first", "        return (SYSTEM_PLAN", "def f(imgs):\n", "    )\n",
+                              SYSTEM_PLAN="BASE", _CTL_FIRST=para, CONTROLLER_FIRST=switch_on)
+        assert f([(0.0, "frame")]) == (want, ["frame"])
+
+
+def _repair_due(switch_on, el, *, note="your last controller was rejected: x", repairs=1, note_t=10.0, ctl_on=False):
+    import types
+    f = _edit_as_function("ctl_repair", "                     or (self._looping()", "def f(self, el, since, T):\n    return (False\n",
+                          CTL_REPAIR=switch_on, CTL_REPAIR_S=3.0, CTL_REPAIR_TRIES=2)
+    agent = types.SimpleNamespace(_looping=lambda: False, ctl_note=note, ctl_repairs=repairs, ctl_note_t=note_t,
+                                  ctl=types.SimpleNamespace(on=True) if ctl_on else None)
+    return bool(f(agent, el, 1.0, lambda name: 99.0))
+
+
+def test_ctl_repair_asks_again_soon_after_a_failed_controller_and_not_for_ever():
+    assert _repair_due(True, 11.0) and _repair_due(True, 12.9)
+    assert not _repair_due(True, 13.0), "only within three seconds of the failure"
+    assert _repair_due(True, 11.0, repairs=2) and not _repair_due(True, 11.0, repairs=3), "two tries in a row"
+    assert not _repair_due(True, 11.0, ctl_on=True), "an earlier controller is still playing"
+    assert not _repair_due(True, 11.0, note=""), "nothing failed"
+    assert not _repair_due(False, 11.0), "switched off: the base's conditions alone"
+
+
+def test_ctl_repair_counts_failures_and_starts_again_with_a_working_controller():
+    import types
+    lever = levers.LEVERS["ctl_repair"]
+    agent = types.SimpleNamespace(ctl_cur=1, ctl_prev=1)
+    start = next(n for o, n in lever.edits if "told to the coach" in o)
+    dropped = next(n for o, n in lever.edits if "f'your last controller was dropped" in o)
+    rejected = next(n for o, n in lever.edits if "f'your last controller was rejected" in o)
+    taken = next(n for o, n in lever.edits if o.startswith("        self.ctl_note = ''\n        self.ctl_cur"))
+    import textwrap
+
+    def run(text, **names):
+        exec(textwrap.dedent(text), {"self": agent, **names})
+
+    run(start)
+    assert (agent.ctl_note, agent.ctl_repairs) == ("", 0) and agent.ctl_note_t < -1e8
+    run(dropped, why="3 errors", el=20.0)
+    run(rejected, err="no control()", el=27.0)
+    assert agent.ctl_repairs == 2 and agent.ctl_note_t == 27.0 and agent.ctl_note.endswith("rejected: no control()")
+    run(taken)
+    assert agent.ctl_repairs == 0 and agent.ctl_note == ""
+
+
+@needs_base
+def test_jiaweiliu_levers_use_names_the_base_defines():
+    cells = base_cells()
+    levers.apply(cells, ["think_tiers", "controller_first", "ctl_repair"])
+    code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+    for name in ("COACH_THINK = 2000", "def generate(self, system, images, text, prefill, max_new, mode, budget=None, convo=None)",
+                 "self.messages, self.turns, self.trims, self.tokens = [], 0, 0, 0", "def _plan_request(self, info, el, refused)",
+                 "self.frozen = ", "def _looping(self)", "CTL_PLAN_EVERY_S", "upper().startswith('DONE')",
+                 "parts.append('CONTROLLER: none' + (f' ({self.ctl_note})' if self.ctl_note else ''))"):
+        assert name in code, name
+    plan = code[code.index("    def _plan_request(self, info, el, refused)"):]
+    plan = plan[:plan.index("\n    def ", 10)]
+    assert "_think, self.convo)" in plan and "_CTL_FIRST if CONTROLLER_FIRST" in plan, "both edits sit in _plan_request"
+    stop = code[code.index("            self.ctl_note = f'your last controller was dropped: {why}'") - 900:]
+    assert "def _ctl_stop(self" in stop[:900] and " el" in stop[:900].split("def _ctl_stop(self")[1].split("):")[0]

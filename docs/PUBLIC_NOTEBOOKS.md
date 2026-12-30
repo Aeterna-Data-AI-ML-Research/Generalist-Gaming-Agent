@@ -1,5 +1,7 @@
 # Public notebooks: the ten highest-scoring, their levers, and what we merged
 
+**Update 2026-12-30:** a second survey covers all 557 public notebooks and the forum. It is the last section of this page.
+
 Survey date: 2026-12-29. The ten notebooks with the highest "Public Score" on the competition's code tab were pulled and their code compared, cell by cell, with the notebook we build on. **Statements about what a lever is worth are the notebook author's own, read from the notebook's text, unless a line says "measured by us".** Our measurements are in `docs/RESEARCH_LOG.md`.
 
 ## Conclusion
@@ -94,3 +96,101 @@ Two runs on Kaggle's RTX Pro 6000 on 2026-12-29, three passes each on the four s
 - **`motion_cues` showed nothing on the one sample game it applies to**: Off Line read 46, 47 and 46 points, the value the base and a random-input agent also land on. The run did not record how often the cue was actually shown; the lever now prints that count.
 
 **Decision.** The first four levers stay in the submission notebook, switched on: the owner asked for the merge, they cost nothing we could measure, and each can be switched off. They are not an improvement we can show. wangtonghe's bundle is not taken. The expected public score is unchanged: about 0.33 to 0.39.
+
+## Second survey (2026-12-30): every public notebook and the forum
+
+The first survey read ten notebooks. This one asks a narrower question about everything that is public: **is there a change we should have merged and have not?** As above, numbers are the authors' own unless a line says "ours".
+
+### What was read
+
+- **Notebooks:** all 557 public notebooks of the competition (198 authors; 349 have no votes), downloaded on 2026-12-30. One came back empty. A script compared each one's code with our base: 241 belong to the coach-and-actor family, in 492 distinct code bodies.
+- **Write-ups:** the text of every notebook, reduced to what at most two authors carry (forks copy each other's paragraphs): 138 authors with text of their own, about 750,000 characters, plus the 190 paragraphs that three or more authors share. Read for measured comparisons, defects, other approaches, repeat reads of unchanged code, and observations about the evaluation.
+- **Forum:** 58 topics listed, 32 read. The rest are questions about rules and accounts.
+- **Limits:** a notebook's text was cut at 7,000 characters and an author's at 40,000, so the end of a few long write-ups was not read (kishormorol's per-change results and the end of arizalfirdaus123's noise table among them). Nothing from these notebooks was run.
+
+### Conclusion
+
+1. **Nobody has published a change that is shown to raise this agent family's leaderboard score.** One build is a lead and no more (next point). Everything else is a single read, a local result that did not carry over, or a measured null.
+2. **One lead: jiaweiliu159.** Five reads of one build average 0.387, against 0.366 for the nearest build that was read 25 times by someone else. Three changes separate the two; all three are now in our notebook, switched off.
+3. **Two defects of the base that we had missed**, both now built: number-key presses are dropped (fixed, on), and drags never use the harness's drag tool (alternative built, off).
+4. **Our local measurements played one level per game.** The base fixes the level seed; the evaluation does not. `SCORE_SEEDS` now lets the passes of a comparison play different levels.
+5. **Every independent repeat puts the family at about 0.36**, whatever a notebook's title says. Our 0.357 and 0.362 are that average.
+6. **At least half of that 0.36 is the four scripted sample games**, which the private leaderboard does not have.
+
+### Repeat reads of unchanged code
+
+| Who | Code | Reads | Mean |
+|---|---|---|---|
+| goodpjw2008 | 19 versions on 5 code bases | 68 | 0.362, sd 0.019; no version differs from the rest (permutation p = 0.64) |
+| goodpjw2008 | their "B2": the base (version 21) plus six flagged changes | 25 | 0.366 (0.337 to 0.414) |
+| alexchilton | private copies of pages listed at 0.36 to 0.43 | several | read 0.335 to 0.410; ten reads of one code line average 0.356; the 0.429 page read 0.358 |
+| evgendvorkin | the 0.429 notebook | 0.385, 0.354, 0.384, 0.357 | 0.370 |
+| kishormorol | the 0.429 notebook | 0.362, 0.389, 0.354 | 0.368 |
+| ghazarosbarseghyan91 | the 0.429 notebook | 4 | 0.359 |
+| mansiaggarwal88 | the 0.429 notebook | 0.353, 0.350 | 0.352 |
+| dariushafshar | the 0.388 notebook | 0.371, 0.344, 0.362, 0.367 | 0.361 |
+| several | dosjannazirbayev's 0.401 code | 0.384, 0.370, 0.372, 0.369, 0.385 | 0.376 |
+| ours | the 0.429 notebook; then with five levers | 0.357; 0.362 | |
+| **jiaweiliu159** | **their build (below)** | **0.385, 0.394, 0.393, 0.366, 0.395** | **0.387, sd 0.011** |
+
+- haileycheng's estimate from these spreads: showing a true gain of 0.02 takes about 15 submissions per version, a gain of 0.01 about 57.
+
+### The one lead: jiaweiliu159's build
+
+[GGA 0.429+ | Generic Fixes](https://www.kaggle.com/code/jiaweiliu159/gga-0429-p0-s3f) is our base plus 142 lines.
+
+- **What it shares with goodpjw2008's B2 (mean 0.366 over 25 reads):** an earlier frame for the actor while stalled, failure notes after a game over, the number-key fix, a second pass for field names in bold, controller resume after a flash, and a longer life for a quiet controller.
+- **What it adds:** (1) the coach's reasoning allowance by kind of call, 600 tokens for the first reply, 1,300 for routine ones, 2,000 otherwise; (2) a paragraph telling the coach to write a controller in its first reply of a fast game; (3) asking the coach again within 3 s when a controller is dropped or rejected.
+- **How strong the evidence is:** five reads against 25 gives a nominal difference of about three standard errors. But the two sets come from different accounts and different days, there is no control arm, and this is the best-looking of some two hundred authors' reports. goodpjw2008 notes that all of their own reads above 0.40 fell on one day. Others who changed coach reasoning budgets alone found nothing (goodpjw2008: 3,500 / 1,200 / 700 flat).
+- **Our port:** levers `think_tiers`, `controller_first` and `ctl_repair` (`tools/levers.py`), credited to jiaweiliu159, written against our build, unit-tested, **switched off**. We do not have their failure notes or their stalled-frame variant, so switching the three on does not reproduce their build exactly.
+
+### What others measured and found flat or worse
+
+These are the reason we did not build the matching change, or why ours stays off.
+
+- **Another model.** Qwen4-35B in place of Qwen3.8: 0.352 against 0.369, 0.358 against 0.384, and 0.328 on a 0.388 base (alexchilton and another team).
+- **Fine-tuning.** A 4B LoRA actor: 0.199 lower on 10 held-out games, two seeds each. A full fine-tune of the 35B model: 0.143 lower on held-out games (alexchilton).
+- **A tracker's box given to the coach.** Five reads, mean 0.362 against 0.376 (alexchilton).
+- **Prompt additions**, one read each, all at or below their base: a retry without thinking, loop reflection, a dead-click signature, carried reasoning, a window list, motion arrows, a 12 s controller lease (alexchilton).
+- **A warning when the coach repeats itself** changed the next reply (28 of 40, 17 of 19, 11 of 11) "and the score did not follow" (alexchilton). This is what our `echo_break` does; it stays off.
+- **A controller ledger with rollback** did not pass kishormorol's paired test on 34 practice games, and read 0.369 against 0.356 once for skarin. This is our `keep_best`; our own run K1 found no evidence either.
+- **A cap on the start step:** 0.354 over three reads against 0.354 over nine (goodpjw2008).
+- **An earlier frame for the actor in every game** lost eight of fifteen comparisons (ozertuu) and lowered a practice mean from 0.723 to 0.600 (kalidenaiarys). Limited to keyboard shooting and dodging games it won four of four on one game. Our `motion_cues` is that limited form.
+- **Coach reasoning off: 0.374; controllers off: 0.367**, each one read against a base of 0.352 (mansiaggarwal88). No part of the coach machinery has been shown to add score.
+- **Search without a model** (random prefixes, novelty search, Go-explore): at or near random play (alexchilton).
+- **Local gains that did not carry over:** a four-game local mean rising from 0.199 to 0.296 while the leaderboard went from 0.122 to 0.103 (caii87); a six-game local set rising from 55% to 77% while the leaderboard read 0.358 to 0.370 (evgendvorkin's archive); the same for puneetgani and arsen123.
+
+### Defects others reported, and where our build stands
+
+| Defect | Reported by | Our build |
+|---|---|---|
+| `tap 1`, `hold 2 300` are read as a count without a key and dropped | goodpjw2008, kalidenaiarys, dennis6886, pablodiegoo | Confirmed (ours): 61 number-key presses lost in our traced tower-defence plays. Fixed by `digit_keys`, on |
+| Drags never use the harness's drag tool; each is six jumps of 30 ms | dosjannazirbayev | Confirmed in the code. No sign in our traces that it costs points. `fine_drag`, off |
+| A coach's point written as a dict makes a controller fail its check, twice a minute apart | orel1986, lightningv08 | Already covered by `dict_points` (first survey) |
+| Field names in bold or another case are lost | goodpjw2008, kalidenaiarys | The base's pattern already accepts both; 0 cases in our 2,610 traced replies. Not built |
+| "ACT:" is found inside a longer word (`IMPACT:`) | dennis6886 | The coach's reply is split into fields first, so only the actor's one line is exposed; 1 case in 2,610 replies. Not built |
+| `x3` counts, `300ms` suffixes, spaces around `+` | dennis6886 | 0, 0 and 1 cases in 5,860 traced command parts. Not built |
+| More than 8 keys in a step makes the harness refuse the reply | zhitaozou, via piloli (3 of 121 runs) | 0 refused actions in our 46 traced plays. Not built |
+| The frozen-screen threshold (0.004 on a 96 by 54 thumbnail) calls a small moving sprite a frozen screen | kalidenaiarys, wangtonghe | Applies to our base as written. Not looked for in our traces. Open |
+| The start step keeps probing when the play screen looks like the opening | goodpjw2008, dosjannazirbayev | Applies. Their fix read the same on the leaderboard (0.354 against 0.354). Not built |
+| A coach reply up to 75 s old is still acted on | jisngprk, areebbb, ahmedcherif19111998 | Applies. Single reads of 0.383 against 0.358; dariushafshar's two runs with the guard were below all four without. Not built |
+| The actor's history records commands that never ran (refused or skipped) | kuantumknight | Not checked in play. Open |
+| Controllers cannot find the player: `s.me` named it in none of about 22 requests | goodpjw2008 | Applies to the base's helpers. Their tracker finds it 147 of 158 times; that build read 0.385 and 0.379. Open, and the largest piece of work here |
+| A held attack key scores only once where a game counts key presses | lightningv08 (14, 14, 28 against 162, 42, 56 points on one game) | Not checked. Open |
+| One coach request at a time delays the next game's first plan | wangtonghe | Not seen (ours): the first coach reply came at 6.5 s median, 10.2 s at most, in 46 plays |
+
+### What the public material says about the evaluation
+
+- **Timing.** A reply acts at the next decision point only if it arrives within about 130 to 150 ms; otherwise one point (200 ms) later. Scripted players lose most of their score to a delay they do not know about and little to one they do: on Off Line at 0.4 s, 245 points when the script plans for the frame its move lands on, 41 when it does not (lucifer19; spicyohi13 finds the same over 66 games). The harness reports that frame in every observation.
+- **Machine.** The same model-free agent read 0.198 when submitted from a CPU notebook and 0.254 from the RTX Pro 6000 notebook (dariushafshar). We submit from the GPU notebook.
+- **Seeds.** The evaluation derives each game's level from a secret value; the base fixes it to 0 for local runs. A deterministic bot scored 83, 90 and 125 on three seeds of one game (forum).
+- **What the public score is made of.** The four scripted solvers alone read 0.196 to 0.254. The agent with the solvers switched off read 0.169 (mansiaggarwal88), 0.165 and 0.199 (alexchilton) and 0.125 to 0.156 (pablodiegoo). A 0.326 entry submitted on the hidden games alone read 0.068 (dariushafshar's probe, quoted by chenshiyo). So the twelve hidden public games contribute roughly 0.1 to 0.2 each on average, and the private leaderboard, which has no sample games, should be expected to read far below the public one for every notebook of this family.
+- **The top of the leaderboard** (0.588, 0.575, 0.521 on 2026-12-30) is far outside anything public. No notebook or post explains it.
+
+### Licences (Kaggle staff, forum)
+
+- A winner's own new or modified code must be released under MIT. Unmodified runtimes such as SGLang count as generally available software.
+- Apache-2.0 code from public notebooks cannot simply be relabelled MIT; keeping it as clearly separated Apache-2.0 components with their notices is "generally acceptable".
+- A straight or minimal copy of a public notebook is not prize-eligible. A public notebook without a licence statement grants nothing.
+- Still open with the hosts: whether sample-game solvers affect eligibility, and whether the Qwen weights fall under the pretrained-model allowance.
+- This repository is Apache-2.0 today. That is a decision for the owner before any prize matters.

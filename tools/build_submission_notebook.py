@@ -117,6 +117,14 @@ STALL_NOTE = """
 
   `echo_break`, `probe_guard` and `turn_pace` are ours and are **switched off** too: as built, this notebook plays exactly as without them. They come from reading where 46 traced practice games stopped gaining points. `echo_break`: in 4 of the 46 games the coach repeated one reply word for word for 100 to 417 seconds; with the lever on, three equal replies in a row make the next request say so and start the coach's conversation afresh. `probe_guard`: the base's blind \"unstick\" clicks and key taps ran for up to 18% of a text game that is meant to stand still and opened a restart dialog there; with the lever on they are withheld while the coach's latest reply clicks or drags itself or chose turns mode. `turn_pace`: in three of five traced turn games the coach played about one move per reply; with the lever on its status line gives the measured pace and asks for every sure move in one `ACT`. Each is unit-tested on stand-ins for the agent. **None has been run on a game yet**, so none has a measured effect."""
 
+SURVEY_NOTE = """
+
+  `digit_keys` and `fine_drag` come from a survey of every public notebook and forum topic of the competition (2026-12-30). `digit_keys` is a parser fix and is **on**: the base's own command list offers the model the keys `1 2 ...`, but its parser reads `tap 1` as a count without a key and drops the command. In our traced tower-defence plays the coach wrote `tap 1` to `tap 4` 61 times and none was pressed. `fine_drag` is **switched off**: it plays a drag as the harness's own drag tool does (a 100 ms press, then one pointer move a frame of about 20 pixels) where the base makes six jumps; nothing has measured it. Neither has been run on a game yet."""
+
+JIAWEI_NOTE = """
+
+  `think_tiers`, `controller_first` and `ctl_repair` are **switched off**. They are the three changes that set [jiaweiliu159's build](https://www.kaggle.com/code/jiaweiliu159/gga-0429-p0-s3f) apart from the build goodpjw2008 submitted 25 times: jiaweiliu159 reports five leaderboard reads of 0.385, 0.394, 0.393, 0.366 and 0.395 (mean 0.387), goodpjw2008 a mean of 0.366. That is the only public evidence we found of a build above this agent family's average of about 0.36, and it is not a controlled comparison: another account, other days, five reads. We have run none of the three on a game."""
+
 PRACTICE = '''# Research copy only: add the practice games to the harness before anything imports it.
 # The games, their score readers and this installer are a third-party dataset (see the note at the top).
 import glob
@@ -153,6 +161,11 @@ SCORE_NEW_AGENT_EACH_REPEAT = False   # True for an agent that remembers earlier
 # arms alternate and share the machine, the day and the model server. None: no switching.
 #   SCORE_ARMS = {"base": {"COVER": False, "QUIET_TAIL": False}, "levers": {}}
 SCORE_ARMS = None
+# Level seeds. None: every repeat plays the same level of each game (the base's config cell sets GGA_SEED
+# to 0 for ordinary runs). A list of integers: pass k of the arms (repeats k*len(arms) to k*len(arms)+len(arms)-1, or repeat k without arms)
+# plays seed SCORE_SEEDS[k % len(SCORE_SEEDS)], so the arms of one pass share a level and a difference
+# between them is not a difference between levels. The evaluation seeds each game from a secret salt.
+SCORE_SEEDS = None
 SCORE_TRACE = True     # "model" rows: save the coach's replies, controller events and the mode timeline
 MODEL_WAIT_S = 20 * 60  # "model": wait this long after notebook start for the model server, then skip it
 '''
@@ -251,12 +264,15 @@ else:
                     _arm = _arms[_rep % len(_arms)] if _arms else (None, {})
                     globals().update(_arm_base)
                     globals().update(_arm[1])
+                    _seed = (int(SCORE_SEEDS[(_rep // max(1, len(_arms))) % len(SCORE_SEEDS)])
+                             if SCORE_SEEDS else None)
                     for _game in SCORE_GAMES:             # one instance plays every game, as in the evaluation
                         _t0 = time.time()
                         _video = (str(WORKING_DIR / "videos" / f"{_kind}_{_game}")
                                   if SCORE_VIDEO and _rep == 0 else None)
                         try:
-                            _row = gga_play.play(_game, agent=_agent, minutes=SCORE_MINUTES, video_dir=_video)
+                            _row = gga_play.play(_game, agent=_agent, minutes=SCORE_MINUTES, video_dir=_video,
+                                                 seed=_seed)
                         except Exception as _exc:         # a failed game is reported, the rest still run
                             _row = {"game": _game, "score": None, "error": repr(_exc)[:300]}
                         _row.update(agent_kind=_kind, repeat=_rep, arm=_arm[0], wall_s=round(time.time() - _t0),
@@ -264,7 +280,7 @@ else:
                         SCORE_ROWS.append(_row)
                         if _kind == "model" and SCORE_TRACE:
                             _model = getattr(_agent, "gemma", None)
-                            _trace_rows.append({"game": _game, "repeat": _rep, "arm": _arm[0],
+                            _trace_rows.append({"game": _game, "repeat": _rep, "arm": _arm[0], "seed": _seed,
                                                 "score": _row.get("score"), "raw_best": _row.get("raw_best"),
                                                 "best_by_minute": _row.get("best_by_minute"),
                                                 "modes": list(_trace_modes), "advice": list(_trace_advice),
@@ -482,7 +498,11 @@ def main() -> None:
                   "cell, and with the switch off the base's code path runs as before.\n\n" + "\n".join(rows) + "\n\n"
                   + LEVERS_NOTE + (KEEP_BEST_NOTE if any(lv.name == "keep_best" for lv in applied) else "")
                   + (STALL_NOTE if all(any(lv.name == n for lv in applied)
-                                       for n in ("echo_break", "probe_guard", "turn_pace")) else ""))
+                                       for n in ("echo_break", "probe_guard", "turn_pace")) else "")
+                  + (SURVEY_NOTE if all(any(lv.name == n for lv in applied)
+                                        for n in ("digit_keys", "fine_drag")) else "")
+                  + (JIAWEI_NOTE if all(any(lv.name == n for lv in applied)
+                                        for n in ("think_tiers", "controller_first", "ctl_repair")) else ""))
         base_changes = ("It is unchanged except for the levers listed at the top; each changed place is marked "
                         "with a `lever:` comment or the lever's switch.")
     else:

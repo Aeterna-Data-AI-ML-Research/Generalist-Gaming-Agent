@@ -46,9 +46,25 @@ def setup() -> None:
     local_readers.install()
 
 
+def _restore_seed(seed, before) -> None:
+    """Put GGA_SEED back as play() found it."""
+    if seed is None:
+        return
+    if before is None:
+        os.environ.pop("GGA_SEED", None)
+    else:
+        os.environ["GGA_SEED"] = before
+
+
 def play(game_id: str, *, agent_path: str | None = None, agent=None, minutes: float | None = None,
-         video_dir: str | None = None) -> dict:
-    """One scored episode. Give agent_path (own process) or agent (this process). Call setup() first."""
+         video_dir: str | None = None, seed: int | None = None) -> dict:
+    """One scored episode. Give agent_path (own process) or agent (this process). Call setup() first.
+
+    seed: the page seed for this episode (the harness reads GGA_SEED once per browser). None leaves the
+    environment as it is (the submission notebook sets GGA_SEED to 0 for ordinary runs; without it
+    the harness uses its one public default seed), so every repeat plays the same level. The
+    evaluation seeds each game from a secret salt.
+    """
     from gga import lockstep as ls
     from gga.agent_worker import DECISION_LIMIT_S, AgentError, AgentSession, AgentTimeout
     from gga.game import Game
@@ -66,7 +82,14 @@ def play(game_id: str, *, agent_path: str | None = None, agent=None, minutes: fl
             print(getattr(exc, "traceback", "") or "", file=sys.stderr)
             raise RuntimeError(f"the agent failed to load: {exc}") from exc
 
-    game = Game(game_id, video_dir=video_dir)
+    seed_before = os.environ.get("GGA_SEED")
+    if seed is not None:
+        os.environ["GGA_SEED"] = str(int(seed))
+    try:
+        game = Game(game_id, video_dir=video_dir)
+    except BaseException:
+        _restore_seed(seed, seed_before)
+        raise
     steps, report, errors, think, agent_errors = 0, {}, [], [], 0
     try:
         end = _end_frame(game_id, minutes)
@@ -107,6 +130,7 @@ def play(game_id: str, *, agent_path: str | None = None, agent=None, minutes: fl
         if session is not None:
             session.close()
         game.stop()
+        _restore_seed(seed, seed_before)
 
     stats = game.render_stats or {}
     think.sort()
@@ -114,6 +138,7 @@ def play(game_id: str, *, agent_path: str | None = None, agent=None, minutes: fl
         "game": game_id,
         "agent": agent_path or type(agent).__name__,
         "minutes": minutes,
+        "seed": seed,                            # None: whatever GGA_SEED the environment holds
         "steps": steps,
         "score": game.get_score(),               # normalized [0, 1], None if the reader never read
         "raw_best": game.best_value,
