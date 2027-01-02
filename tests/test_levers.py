@@ -2,6 +2,7 @@
 import ast
 import json
 import sys
+from collections import deque
 from pathlib import Path
 
 import pytest
@@ -703,3 +704,64 @@ def test_long_track_finds_a_player_who_holds_each_direction_for_three_seconds():
             cmd, x, y = f"hold {key}", x + 4 * held[key][0], y + 3 * held[key][1]
         found[on] = hits
     assert found[False] == 0 and found[True] >= 25, found
+
+
+def _mini_golf(switch_on, seconds=20.0, ball=True, clock=False, stops_at=5.0, turns=1):
+    """Drawn mini-golf seen through the base's small picture: when is the coach asked after each shot?"""
+    import types
+    np = pytest.importorskip("numpy")
+    image = pytest.importorskip("PIL.Image")
+    draw = pytest.importorskip("PIL.ImageDraw")
+    env = {"np": np, "SMALL_MOTION": switch_on, "SMALL_MAX_S": 7.0, "SMALL_STEPS": 3, "SMALL_CELL": 0.06,
+           "SMALL_BUSY_S": 15.0, "SMALL_BUSY_N": 3, "SMALL_BUSY_SHARE": 0.3, "SMALL_CAPS": 2}
+    exec("class A:\n" + levers._SMALL_MOTION_METHODS, env)
+    a = env["A"]()
+    vars(a).update(vars(types.SimpleNamespace(sm_hist=deque(maxlen=3), sm_masks=deque(), sm_t=None, sm_caps=0,
+                                              sm_turn=None, ctl_events=[], turn_t=0.0, turn_until=None)))
+    asked, prev, still, shot = [], None, 0, 1.0
+    a.turn_t, a.turn_until = shot, shot + 0.8
+    for k in range(int(seconds * 5)):
+        el = 0.2 * k
+        im = image.new("L", (800, 600), 110)
+        d = draw.Draw(im)
+        if ball:
+            u = min(max(el - shot, 0.0), stops_at) / stops_at
+            x = 60 + 40 * len(asked) + 400 * (2 * u - u * u)           # slows down and stops
+            d.ellipse((x, 300, x + 14, 314), fill=240)
+        if clock:
+            d.rectangle((700, 20, 708 + 8 * (int(el) % 3), 40), fill=240)
+        small = np.asarray(im.resize((96, 54), image.BILINEAR), dtype=np.float32) / 255.0
+        still = still + 1 if prev is not None and np.abs(small - prev).mean() < 0.004 else 0
+        prev = small
+        a._small_look(small, el)
+        if len(asked) < turns and el >= a.turn_until and (still >= 3 or el >= a.turn_until + 3.0) and not a._small_wait(el):
+            asked.append(round(el - shot, 1))
+            shot = el + 1.0
+            a.turn_t, a.turn_until = shot, shot + 0.8
+    return asked, a
+
+
+def test_small_motion_waits_until_a_small_ball_has_stopped():
+    off, a = _mini_golf(False)
+    assert off[0] <= 1.2 and "still moving" in a.ctl_events[0], "the base asks while the ball rolls"
+    on, a = _mini_golf(True)
+    assert 4.0 <= on[0] <= 5.6 and "at rest" in a.ctl_events[0], on
+
+
+def test_small_motion_ignores_a_clock_and_gives_up_on_a_scene_that_never_rests():
+    still, _ = _mini_golf(True, ball=False)
+    assert still[0] <= 1.2, "nothing moves: no delay"
+    clock, _ = _mini_golf(True, seconds=60.0, ball=False, clock=True, turns=8)
+    assert all(t <= 1.4 for t in clock[3:]) and len(clock) == 8, clock
+    restless, a = _mini_golf(True, seconds=60.0, stops_at=30.0, turns=3)
+    assert all(7.0 <= t <= 8.2 for t in restless[:2]) and restless[2] <= 1.4, restless
+
+
+@needs_base
+def test_small_motion_is_wired_into_the_turn_request():
+    cells = base_cells()
+    levers.apply(cells, ["quiet_tail", "turn_pace", "small_motion"])
+    code = "\n".join("".join(c["source"]) for c in cells if c["cell_type"] == "code")
+    i, j = code.index("self._small_wait(el)"), code.index("self.coach_reply_can_act = True\n            self.pending_plan")
+    assert 0 < j - i < 300 and code.index("need_plan = self._turn_due(") < i
+    assert "from collections import deque" in code and code.count("self._small_look(small, el)") == 1

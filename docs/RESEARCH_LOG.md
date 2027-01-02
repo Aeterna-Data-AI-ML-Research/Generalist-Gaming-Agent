@@ -810,3 +810,19 @@ With no player on screen an object is still named 5.3% (24) and 2.7% (48) of the
 - **New lever `long_track`** (48 observations), **off**. The evidence is a simulation only. Two sample games were recorded locally to check it and could not: Cavebots has no player moved by the keys, and the rounds of Off Line ended within seconds; the tracker found no player in either, with both settings. How long our controllers really hold a direction has not been measured.
 - **Fix inside `ctl_lenient`** (on): `hold wd`, which the command parser already reads as w+d, was read as no movement by the tracker. It now reads it the same way.
 - An earlier version of the simulation drew the player in scenes that were meant to have none; those numbers were thrown away.
+
+### F52. In turn games the coach is asked while the ball is still rolling (2027-01-02, CPU only)
+
+- **Cause:** the base calls the screen still when the average change of a 96 x 54 picture is under 0.4%. On an 800 x 600 screen an object must be 36 to 56 pixels wide to reach that (drawn discs, three colour pairs); a 12-pixel ball gives 0.02 to 0.05%. It also stops waiting 3 s after the move in any case.
+- **Seen in play:** in our one traced Puttlab play (45 coach replies, score 0.2) nine replies describe a ball that is still rolling, and three put a lost shot down to it, for example "Previous drag did nothing (ball was still moving)".
+- **New lever `small_motion`**, **off**: in turns mode the next request also waits while any single cell of that picture changes clearly against the one 0.6 s earlier, for at most 7 s after the move. Cells that keep changing (a clock, a light) are ignored, and after two turns in a row at the limit it stops waiting. In drawn scenes the request comes after the ball stops instead of at about 1 s; with no ball, or with a clock, it comes as early as before.
+- **Cost if it is wrong:** up to 4 s more per turn in a scene with harmless small motion.
+- The traces now record each turn request with "still moving" or "at rest", with the lever on or off.
+
+### Run S1, third change before it starts: `small_motion` joins the `fix` arm
+
+Written while J1 is playing and before S1 exists on Kaggle. Its own count criterion, for puttlab (two plays per arm):
+
+4. **`small_motion`** works if the share of turn requests marked "still moving" is under a quarter of the `base` share in both `fix` plays. If the `base` share is under 10%, the verdict is "nothing to fix here". Harm sign: in klondike or black_hole_square the median wait after a move is more than 1.5 s longer in `fix` than in `base`.
+
+It changes the number of turns per minute, so `turn_pace`'s criterion stays on moves per turn reply, which a longer wait does not change directly. Puttlab's score cannot be split between `probe_guard`, `turn_pace` and `small_motion`.

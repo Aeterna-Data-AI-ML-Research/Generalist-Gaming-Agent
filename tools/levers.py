@@ -957,10 +957,89 @@ LONG_TRACK = Lever(
     ],
 )
 
+_SMALL_MOTION_METHODS = '''    def _small_look(self, small, el):
+        """Is something small still moving? Compares the small picture with the one SMALL_STEPS observations ago,
+        cell by cell. Cells that keep changing (a clock, a blinking light) are left out."""
+        hist = self.sm_hist
+        ref = hist[0] if len(hist) == SMALL_STEPS else None
+        hist.append(small)
+        if ref is None or ref.shape != small.shape:
+            self.sm_masks.clear()
+            return
+        on = np.abs(small - ref) > SMALL_CELL
+        masks = self.sm_masks
+        while masks and el - masks[0][0] > SMALL_BUSY_S:
+            masks.popleft()
+        if on.any():
+            seen = [m for _, m in masks]
+            if len(seen) >= 2:
+                a = np.stack(seen)
+                starts = (a[1:] & ~a[:-1]).sum(0)          # how often the cell began to change
+                on_share = a.mean(0) if len(seen) >= 20 else 0.0
+                if (on & (starts < SMALL_BUSY_N) & (on_share < SMALL_BUSY_SHARE)).any():
+                    self.sm_t = el
+            else:
+                self.sm_t = el
+        masks.append((el, on))
+
+    def _small_wait(self, el):
+        """True while the next turn request should wait for a small object to come to rest."""
+        moving = self.sm_t is not None and el - self.sm_t < 0.1
+        late = el >= self.turn_until + SMALL_MAX_S
+        if SMALL_MOTION and moving and not late and self.sm_caps < SMALL_CAPS:
+            return True
+        if self.sm_turn != self.turn_t:                    # once per turn
+            self.sm_turn = self.turn_t
+            if SMALL_MOTION:
+                self.sm_caps = self.sm_caps + 1 if moving and late else (0 if not moving else self.sm_caps)
+            self.ctl_events.append(f'turn asked {el:.1f}s, {el - self.turn_until:.1f} s after the move, '
+                                   f'{"still moving" if moving else "at rest"}')
+        return False
+
+'''
+
+SMALL_MOTION = Lever(
+    name="small_motion",
+    switch="SMALL_MOTION",
+    who="ours",
+    source=_OURS,
+    summary="Turn mode: wait until a small moving object (a golf ball) is at rest before asking the coach for the next "
+            "move, for up to 7 s. The base calls the screen still when the average change is under 0.4%, which an "
+            "object under about 40 pixels never reaches, and stops waiting after 3 s in any case; in our one "
+            "traced mini-golf play the coach was asked with the ball rolling again and again and lost shots to it. "
+            "Switched off until it is measured.",
+    edits=[
+        _switches(
+            "\n# ---- lever: wait for small moving objects in turns mode (ours; research log F52) ------------------------\n"
+            "SMALL_MOTION = False      # turns mode: the next request waits until small objects are at rest too\n"
+            "SMALL_MAX_S = 7.0         # ... for at most this long after the move (the base's limit is 3.0 s)\n"
+            "SMALL_STEPS = 3           # compare with the picture this many observations ago\n"
+            "SMALL_CELL = 0.06         # a cell of the 96 x 54 picture changed when its grey value moved this much (0..1)\n"
+            "SMALL_BUSY_S = 15.0       # cells that keep changing within this time are clocks or lights, not objects:\n"
+            "SMALL_BUSY_N = 3          # ... they began to change this often\n"
+            "SMALL_BUSY_SHARE = 0.3    # ... or were changing for this share of the time\n"
+            "SMALL_CAPS = 2            # after this many turns in a row at the limit the scene never rests: stop waiting\n"),
+        ("        self.turn_hold, self.turn_ops, self.turn_until, self.turn_t = False, None, None, 0.0\n",
+         "        self.turn_hold, self.turn_ops, self.turn_until, self.turn_t = False, None, None, 0.0\n"
+         "        self.sm_hist = deque(maxlen=SMALL_STEPS)\n"
+         "        self.sm_masks, self.sm_t, self.sm_caps, self.sm_turn = deque(), None, 0, None\n"),
+        ("        self.prev_small = small\n",
+         "        self.prev_small = small\n"
+         "        self._small_look(small, el)\n"),
+        ("        if need_plan and self.pending_plan is None and BACKGROUND_COACH.available():\n",
+         "        if (need_plan and self.pending_plan is None and self.turn_hold and self.turn_until is not None\n"
+         "                and not (self.ctl is not None and self.ctl.on) and self._small_wait(el)):\n"
+         "            need_plan = False\n"
+         "        if need_plan and self.pending_plan is None and BACKGROUND_COACH.available():\n"),
+        ("    def _turn_advice(self, fields):\n",
+         _SMALL_MOTION_METHODS + "    def _turn_advice(self, fields):\n"),
+    ],
+)
+
 LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED,
                                           KEEP_BEST, ECHO_BREAK, PROBE_GUARD, TURN_PACE, DIGIT_KEYS, FINE_DRAG,
                                           THINK_TIERS, CONTROLLER_FIRST, CTL_REPAIR, CTL_LENIENT,
-                                          LONG_TRACK)}
+                                          LONG_TRACK, SMALL_MOTION)}
 # What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
 # log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
 # keep_best (ours, 2026-12-29) is built in but switched off: nothing has measured it yet. With its switch off
@@ -977,10 +1056,11 @@ LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_P
 # controllers in our traces shows what it accepts and that it changes no command of a controller that worked.
 DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best",
            "echo_break", "probe_guard", "turn_pace", "digit_keys", "fine_drag",
-           "think_tiers", "controller_first", "ctl_repair", "ctl_lenient", "long_track"]
+           "think_tiers", "controller_first", "ctl_repair", "ctl_lenient", "long_track", "small_motion"]
 # levers of DEFAULT whose switch is False in the built notebook
 BUILT_OFF = ["keep_best", "echo_break", "probe_guard", "turn_pace", "fine_drag",
-             "think_tiers", "controller_first", "ctl_repair", "long_track"]
+             "think_tiers", "controller_first", "ctl_repair", "long_track",
+             "small_motion"]
 
 
 def apply(cells: list, names: list) -> list:
