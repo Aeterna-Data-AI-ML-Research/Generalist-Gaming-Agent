@@ -160,6 +160,7 @@ SCORE_NEW_AGENT_EACH_REPEAT = False   # True for an agent that remembers earlier
 # A/B inside one session: a dict of arm name -> {switch: value}. Repeat r plays arm r % len(arms), so the
 # arms alternate and share the machine, the day and the model server. None: no switching.
 #   SCORE_ARMS = {"base": {"COVER": False, "QUIET_TAIL": False}, "levers": {}}
+# An arm may also set SCORE_GAMES, to play games of its own: {"keys_off": {"DIGIT_KEYS": False, "SCORE_GAMES": ["canvas_td"]}}
 SCORE_ARMS = None
 # Level seeds. None: every repeat plays the same level of each game (the base's config cell sets GGA_SEED
 # to 0 for ordinary runs). A list of integers: pass k of the arms (repeats k*len(arms) to k*len(arms)+len(arms)-1, or repeat k without arms)
@@ -230,7 +231,10 @@ else:
                 def _traced(_cls):
                     _read, _step = _cls._read_advice, _cls.step
                     def _read_advice(self, out, el, *args, **kwargs):
-                        _trace_advice.append({"t": round(float(el), 1), "text": str(out)[:8000]})
+                        # t: game time of the request; at: game time the reply was read (the agent's clock)
+                        _at = getattr(self, "last_elapsed", None)
+                        _trace_advice.append({"t": round(float(el), 1), "text": str(out)[:8000],
+                                              "at": round(float(_at), 1) if isinstance(_at, (int, float)) and _at == _at and abs(_at) != float("inf") else None})
                         return _read(self, out, el, *args, **kwargs)
                     def _step_traced(self, obs, tools):
                         _act = _step(self, obs, tools)
@@ -285,7 +289,9 @@ else:
                                                 "best_by_minute": _row.get("best_by_minute"),
                                                 "modes": list(_trace_modes), "advice": list(_trace_advice),
                                                 "ctl_events": [str(e)[:6000] for e in getattr(_model, "ctl_events", [])],
-                                                "motion_counts": getattr(_model, "motion_counts", None)})
+                                                "motion_counts": getattr(_model, "motion_counts", None),
+                                                # the base's running totals of coach calls, up to the end of this game
+                                                "coach_stats": dict(globals().get("COACH_STATS") or {})})
                             (WORKING_DIR / "coach_trace.json").write_text(json.dumps(_trace_rows, default=str))
                         del _trace_advice[:], _trace_modes[:]
                         _score = "none" if _row.get("score") is None else f"{_row['score']:.4f}"

@@ -157,9 +157,10 @@ def test_scoring_cell_traces_the_model_agent_and_alternates_arms(tmp_path, harne
             return 0
 
     env = {"RERUN": False, "LOCAL_SCORE": True, "SCORE_GAMES": ["off_line"], "SCORE_MINUTES": 0.15,
-           "SCORE_AGENTS": ["model"], "SCORE_REPEATS": 2, "SCORE_VIDEO": False,
+           "SCORE_AGENTS": ["model"], "SCORE_REPEATS": 3, "SCORE_VIDEO": False,
            "SCORE_NEW_AGENT_EACH_REPEAT": False, "MODEL_WAIT_S": 0, "MANAGER": Manager(),
-           "SCORE_ARMS": {"off": {"DEMO_SWITCH": False}, "on": {}}, "DEMO_SWITCH": True, "SCORE_TRACE": True, "SCORE_SEEDS": [7, 8],
+           "SCORE_ARMS": {"off": {"DEMO_SWITCH": False}, "on": {}, "elsewhere": {"SCORE_GAMES": []}},
+           "DEMO_SWITCH": True, "SCORE_TRACE": True, "SCORE_SEEDS": [7, 8], "COACH_STATS": {"calls": 3, "seconds": 1.5},
            "MODEL_AGENT": Model, "chromium": Chromium(), "Agent": Agent, "NOTEBOOK_START_TIME": time.time(),
            "WORKING_DIR": tmp_path, "os": os, "time": time, "json": json, "Path": Path}
     seed_before = os.environ.get("GGA_SEED")
@@ -169,11 +170,14 @@ def test_scoring_cell_traces_the_model_agent_and_alternates_arms(tmp_path, harne
     assert [(r["agent_kind"], r["arm"], r.get("error")) for r in rows] == [("model", "off", None), ("model", "on", None)]
     assert False in seen and True in seen and seen[0] is False       # the agent really saw each arm's value
     assert env["DEMO_SWITCH"] is True
+    assert env["SCORE_GAMES"] == ["off_line"], "an arm with games of its own (here: none) leaves the list as built"
     assert [r["seed"] for r in rows] == [7, 7], "the two arms of one pass play the same level seed"
     assert os.environ.get("GGA_SEED") == seed_before, "the seed is put back after each game"
     trace = json.loads((tmp_path / "coach_trace.json").read_text())
     assert [t["arm"] for t in trace] == ["off", "on"]
     assert [t["seed"] for t in trace] == [7, 7]
+    assert all(t["coach_stats"] == {"calls": 3, "seconds": 1.5} for t in trace)
+    assert all("at" in a for t in trace for a in t["advice"])
     for t in trace:                                                   # each game keeps only its own records
         assert [a["text"] for a in t["advice"]] == ["SCREEN: a line\nPLAN: stay on it"]
         assert [m[1] for m in t["modes"]] == ["act", "ctl"]

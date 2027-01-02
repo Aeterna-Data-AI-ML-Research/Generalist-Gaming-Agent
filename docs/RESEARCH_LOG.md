@@ -729,3 +729,34 @@ The built notebook has 14 levers, 8 of them switched off. With the switches as b
 - **Run J1** (after the quota returns, needs the owner's go-ahead): the three F46 levers on and off, alternating passes in one session, each pass on its own seed, on the games where the coach writes controllers (canvas_cruiser, radius_raid, zero_volt_x, space_huggers, bounce_back). Judged first by counts in the trace: time to the first running controller, and seconds without a controller after a failure.
 - **A check of `digit_keys`** on canvas_td in the same session: number keys pressed, towers built.
 - **The leaderboard itself is the only measure of a 0.02 difference**, at one read a day: about 15 reads per version (haileycheng's estimate, in line with goodpjw2008's spread).
+
+## Day 6 (2027-01-02): run J1, the three jiaweiliu159 levers on and off
+
+The owner approved this one run on 2026-12-30 for the day the GPU quota returns: the three F46 levers on and off on five controller games, plus the number-key check, about 4 GPU hours. Run S1 (approved earlier, never started) is not part of it.
+
+### Run J1, protocol written before any result
+
+- **Questions:** do `think_tiers`, `controller_first` and `ctl_repair` do what they were built to do, counted in the trace? Does the model use number keys once `digit_keys` lets them through?
+- **What:** `gga-research-a` version 6. The agent of `gga-submission` as built today, `model` kind (no sample-game scripts), 10 minutes a game, trace on, practice pack attached.
+- **Arms, in this order in one session (six passes, 22 games, 220 game minutes):**
+
+| Pass | Arm | Switches | Games | Seed |
+|---|---|---|---|---|
+| 0 | `base` | the three levers `False` | canvas_cruiser, radius_raid, zero_volt_x, space_huggers, bounce_back | 0 |
+| 1 | `fix` | the three levers `True` | the same five | 0 |
+| 2 | `keys_off` | the three `False`, `DIGIT_KEYS = False` | canvas_td | 0 |
+| 3 | `keys_on` | the three `False`, `DIGIT_KEYS = True` | canvas_td | 0 |
+| 4 | `base` | as pass 0 | the same five | 1 |
+| 5 | `fix` | as pass 1 | the same five | 1 |
+
+- **New in the trace for this run:** the game time at which each coach reply was read (so far only the time of the request was kept), and the base's running totals of coach calls, seconds and fallbacks after each game.
+- **Baseline from the 25 earlier plays of the five games** (runs P1 and K1, all on seed 0): a controller started in 23 of 25 plays, the first one at 25 s (median; 4 to 53 s). 20 controller failures with no controller running were followed by the next coach request after 12.5 s (median; 1.2 to 41 s), 13 of them in two plays.
+- **Judged by counts, a "pair" being the `base` and `fix` play of one game in one pair of passes (10 pairs):**
+  1. **The first reply arrives sooner (`think_tiers`).** Works if a game's first coach reply is read earlier in the `fix` play in at least 8 of 10 pairs. Harm sign: more coach fallbacks in the `fix` plays in total, or a first reply with neither an `ACT` nor a `CODE` field.
+  2. **A controller runs sooner (`think_tiers` and `controller_first` together).** Works if the first controller starts earlier in the `fix` play in at least 8 of 10 pairs; a play without any controller counts as later than any start. With no effect, 8 or more of 10 happens by chance about once in 18 runs.
+  3. **A failed controller is followed up at once (`ctl_repair`).** Works if the `fix` plays hold at least 3 failures with no controller running and the median time to the next coach request is under 4 s. Fewer than 3: "not observed". Harm sign: more than 3 coach requests inside any 10 s.
+  4. **Number keys (`digit_keys`).** Reported: how many number-key commands the coach writes in each canvas_td play, and the score. In `keys_off` they are dropped and in `keys_on` played; that is a property of the parser, covered by unit tests. One play an arm decides nothing about the score.
+- **Scores:** per game by the unchanged rule (the arms differ only if the ranges of their two plays do not overlap). The five-game mean is reported for each pass.
+- **What counts as a measured increase**, for the owner's condition "submit if score increase": the five-game mean of `fix` above `base` in both pairs of passes, and the gap between the arm means larger than twice the pooled standard deviation of the pass means. Anything less is "no evidence", and nothing is submitted on the strength of this run.
+- **What this run cannot say:** the three levers are on together, so a score change cannot be split between them. Two plays per arm and game give a rough spread. Practice games are not the hidden games, and the three levers are not jiaweiliu159's whole build. Seeds are passed to the games; whether each practice game uses them is not known.
+- **Expectation, stated now:** criterion 1 is met. Criterion 2 is uncertain (6 or 7 of 10). Criterion 3 is not observed, or met on a handful of cases. No score difference by the rule, and no measured increase. The coach writes number keys in both canvas_td plays.

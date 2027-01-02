@@ -177,7 +177,7 @@ These are the reason we did not build the matching change, or why ours stays off
 | The actor's history records commands that never ran (refused or skipped) | kuantumknight | Not checked in play. Open |
 | Controllers cannot find the player: `s.me` named it in none of about 22 requests | goodpjw2008 | Applies to the base's helpers. Their tracker finds it 147 of 158 times; that build read 0.385 and 0.379. Open, and the largest piece of work here |
 | A held attack key scores only once where a game counts key presses | lightningv08 (14, 14, 28 against 162, 42, 56 points on one game) | Not checked. Open |
-| One coach request at a time delays the next game's first plan | wangtonghe | Not seen (ours): the first coach reply came at 6.5 s median, 10.2 s at most, in 46 plays |
+| One coach request at a time delays the next game's first plan | wangtonghe | Not seen (ours): a game's first coach request went out at 6.5 s median, 10.2 s at most, in 46 plays |
 
 ### What the public material says about the evaluation
 
