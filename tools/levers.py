@@ -931,12 +931,36 @@ CTL_LENIENT = Lever(
          "                        w = '+'.join('+'.join(q) if re.fullmatch(r'(?i)[wasd]{2,4}', q)\n"
          "                                     and len(set(q.lower())) == len(q) else q for q in w.split('+'))\n"
          "                    for k in w.split('+'):\n"),
+        ("    dirs = {_DIRS[t] for t in _re.split(r'[\\s;+,]+', str(cmd).lower()) if t in _DIRS}\n",
+         "    toks = _re.split(r'[\\s;+,]+', str(cmd).lower())\n"
+         "    if CTL_LENIENT:                                # the player tracker must read 'wd' as the parser does\n"
+         "        toks = [c for t in toks for c in (t if _re.fullmatch(r'[wasd]{2,4}', t) and len(set(t)) == len(t) else (t,))]\n"
+         "    dirs = {_DIRS[t] for t in toks if t in _DIRS}\n"),
+    ],
+)
+
+LONG_TRACK = Lever(
+    name="long_track",
+    switch="LONG_TRACK",
+    who="ours",
+    source=_OURS,
+    summary="The player tracker behind `s.me()` remembers 48 observations of each object (9.6 s) instead of 24. It calls "
+            "an object the player only after the movement keys have changed three times while it was followed; when a "
+            "direction is held for 3 s that never fits into 4.8 s, so `s.me()` stays None and controllers steer blind. "
+            "In simulated arenas the player is found 53% of the time instead of 0% at 3 s a direction, 67% instead of "
+            "45% at 2 s, and the wrong object under 1% of the time. Simulation only: switched off until a game shows it.",
+    edits=[
+        _switches(
+            "\n# ---- lever: a longer memory for the player tracker (ours; research log F51) -----------------------------\n"
+            "LONG_TRACK = False       # s.me() judges an object over 48 observations (9.6 s) instead of 24 (4.8 s)\n"),
+        ("'hist': _collections.deque(maxlen=24)", "'hist': _collections.deque(maxlen=48 if LONG_TRACK else 24)"),
     ],
 )
 
 LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED,
                                           KEEP_BEST, ECHO_BREAK, PROBE_GUARD, TURN_PACE, DIGIT_KEYS, FINE_DRAG,
-                                          THINK_TIERS, CONTROLLER_FIRST, CTL_REPAIR, CTL_LENIENT)}
+                                          THINK_TIERS, CONTROLLER_FIRST, CTL_REPAIR, CTL_LENIENT,
+                                          LONG_TRACK)}
 # What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
 # log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
 # keep_best (ours, 2026-12-29) is built in but switched off: nothing has measured it yet. With its switch off
@@ -953,10 +977,10 @@ LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_P
 # controllers in our traces shows what it accepts and that it changes no command of a controller that worked.
 DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best",
            "echo_break", "probe_guard", "turn_pace", "digit_keys", "fine_drag",
-           "think_tiers", "controller_first", "ctl_repair", "ctl_lenient"]
+           "think_tiers", "controller_first", "ctl_repair", "ctl_lenient", "long_track"]
 # levers of DEFAULT whose switch is False in the built notebook
 BUILT_OFF = ["keep_best", "echo_break", "probe_guard", "turn_pace", "fine_drag",
-             "think_tiers", "controller_first", "ctl_repair"]
+             "think_tiers", "controller_first", "ctl_repair", "long_track"]
 
 
 def apply(cells: list, names: list) -> list:

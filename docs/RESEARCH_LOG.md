@@ -794,3 +794,19 @@ S1 was approved on 2026-12-30 (seven games, four passes, about 4.8 GPU hours) an
 - The agent is today's: `digit_keys` and `ctl_lenient` are on in both arms.
 - The two passes of each arm play seeds 0 and 1, as in J1.
 - The original practice pack is attached. In it A Dark Room's score always reads 0, so that game is judged by its counts only and left out of every score statement.
+
+### F51. The player tracker forgets too soon when directions are held long (2027-01-02, CPU only, simulation)
+
+`s.me()` names an object the player only after the movement keys changed three times while it was followed, and it remembers 24 observations (4.8 s). A drawn arena (one player, 12 erratic objects, 30 s, 10 seeds per cell) gave, after the first 10 s:
+
+| Direction held for | Player found, 24 observations | 36 | 48 | Wrong object, 24 / 48 |
+|---|---|---|---|---|
+| 1 s | 72% | 80% | 86% | 0.4% / 0.1% |
+| 2 s | 45% | 61% | 67% | 0.1% / 0.9% |
+| 3 s | 0% | 45% | 53% | 0.0% / 0.5% |
+
+With no player on screen an object is still named 5.3% (24) and 2.7% (48) of the time at 1 s a direction, and under 1% at 2 and 3 s. The extra cost is under 1 ms a call (median).
+
+- **New lever `long_track`** (48 observations), **off**. The evidence is a simulation only. Two sample games were recorded locally to check it and could not: Cavebots has no player moved by the keys, and the rounds of Off Line ended within seconds; the tracker found no player in either, with both settings. How long our controllers really hold a direction has not been measured.
+- **Fix inside `ctl_lenient`** (on): `hold wd`, which the command parser already reads as w+d, was read as no movement by the tracker. It now reads it the same way.
+- An earlier version of the simulation drew the player in scenes that were meant to have none; those numbers were thrown away.

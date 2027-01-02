@@ -657,3 +657,49 @@ def test_ctl_lenient_reads_letters_written_together_as_several_keys():
         import textwrap
         exec(textwrap.dedent(new) + "        got.append(k)\n", {"re": re, "CTL_LENIENT": on, "words": [word], "got": got})
         assert " ".join(got) == want, word
+
+
+@needs_base
+def test_player_tracker_reads_letters_written_together_as_the_parser_does():
+    import math
+    import re
+    cells = base_cells()
+    levers.apply(cells, ["ctl_lenient"])
+    src = next(s for s in ("".join(c["source"]) for c in cells) if "def ctl_keys_dir(cmd)" in s)
+    for on, want in ((True, (0.71, -0.71)), (False, None)):
+        env = {"_re": re, "_math": math, "CTL_LENIENT": on}
+        for node in ast.parse(src).body:
+            if getattr(node, "name", "") == "ctl_keys_dir" or any(getattr(t, "id", "") == "_DIRS" for t in getattr(node, "targets", [])):
+                exec(compile(ast.Module([node], []), "cell", "exec"), env)
+        got = env["ctl_keys_dir"]("hold wd+Mouse 500 300")
+        assert (got and tuple(round(v, 2) for v in got)) == want
+        assert tuple(round(v, 2) for v in env["ctl_keys_dir"]("hold w+d")) == (0.71, -0.71)
+        assert env["ctl_keys_dir"]("hold add") is None
+
+
+@needs_base
+def test_long_track_finds_a_player_who_holds_each_direction_for_three_seconds():
+    """The base's own tracker on a drawn scene: one square follows the keys, three drift."""
+    np = pytest.importorskip("numpy")
+    sys.path.insert(0, str(REPO / "tools"))
+    import replay_controllers
+    ns = replay_controllers.load_engine()
+    held = {"d": (1, 0), "s": (0, 1), "a": (-1, 0), "w": (0, -1)}
+    found = {}
+    for on in (False, True):
+        ns["LONG_TRACK"] = on
+        tracker, x, y, cmd, hits = ns["CtlTracker"](), 60.0, 30.0, None, 0
+        drift = [[20.0 + 50 * i, 90.0, 0.7 + 0.3 * i] for i in range(3)]
+        for k in range(100):
+            view = np.full((120, 200, 3), 18, np.int16)
+            for d in drift:
+                d[0] = (d[0] + d[2]) % 190
+                view[int(d[1]):int(d[1]) + 5, int(d[0]):int(d[0]) + 6] = (220, 60, 50)
+            view[int(y):int(y) + 6, int(x):int(x) + 6] = (60, 200, 240)
+            tracker.update(view, 0.2 * k, cmd)
+            blob = tracker.me()
+            hits += blob is not None and abs(blob.x - (x + 3) * 5) < 25 and abs(blob.y - (y + 3) * 1000 / 120) < 30
+            key = "dsaw"[k // 15 % 4]
+            cmd, x, y = f"hold {key}", x + 4 * held[key][0], y + 3 * held[key][1]
+        found[on] = hits
+    assert found[False] == 0 and found[True] >= 25, found
