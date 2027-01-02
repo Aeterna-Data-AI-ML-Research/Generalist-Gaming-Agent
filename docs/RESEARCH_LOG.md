@@ -760,3 +760,10 @@ The owner approved this one run on 2026-12-30 for the day the GPU quota returns:
 - **What counts as a measured increase**, for the owner's condition "submit if score increase": the five-game mean of `fix` above `base` in both pairs of passes, and the gap between the arm means larger than twice the pooled standard deviation of the pass means. Anything less is "no evidence", and nothing is submitted on the strength of this run.
 - **What this run cannot say:** the three levers are on together, so a score change cannot be split between them. Two plays per arm and game give a rough spread. Practice games are not the hidden games, and the three levers are not jiaweiliu159's whole build. Seeds are passed to the games; whether each practice game uses them is not known.
 - **Expectation, stated now:** criterion 1 is met. Criterion 2 is uncertain (6 or 7 of 10). Criterion 3 is not observed, or met on a handful of cases. No score difference by the rule, and no measured increase. The coach writes number keys in both canvas_td plays.
+
+### Run J1, amendment before any result (2027-01-02, 21:15 local)
+
+- **What happened:** version 6 of `gga-research-a` stopped in its first seconds. Kaggle did not attach `dabblingfrancis/gga-practice-pack-fixed`, whose owner has since made it private. No game was played.
+- **Change:** version 7 attaches the original, `teddybrown414/gga-practice-pack`, which is still public. Games, arms, order, seeds and rules are unchanged.
+- **What the swap affects:** of the six games used here the corrected copy had changed two. Canvas TD only lost an analytics script. In Bounce Back a click exactly on the player freezes the game for good in the original. Both arms are exposed to that, so the five-game mean is also reported without Bounce Back, and "a measured increase" must hold both with and without it.
+- **Scores are compared only inside this run**, not with P1 and K1. The count baselines above came from the corrected copy.
