@@ -780,3 +780,17 @@ While run J1 plays, the open defect reports were checked against our own 46 trac
 - **Lever `ctl_lenient`** (ours, **on**) accepts all four. With it, 10 of the 749 still have a problem: four were only cut short by our trace, five are real mistakes in the coach's code, and one writes a number where a key belongs. **None of the 723 controllers that had no problem changed a single command**, and a call costs the same 2.8 ms. The sandbox still refuses everything else it refused.
 - **What this does not show:** a score gain. The refusals happened in 5 of 46 plays, far too few for a run of affordable size to show in a mean.
 - **Not a defect here:** the harness refused none of our actions in 46 plays, so the "history of commands that never ran" report does not apply to what we have traced.
+
+### Run J1, second amendment before any result: a wrong baseline (2027-01-02, 21:45 local, the run is playing)
+
+- **The error:** the protocol says a failed controller was followed by the next coach request after 12.5 s (median of 20). That count skipped requests sent in the same step as the failure, and it included failures while another controller was still running. Counted properly there are 10 cases: eight at 0 to 1.2 s, one at 4.2 s, one at 12 s, median 0. **The base already asks again at once.**
+- **What follows:** `ctl_repair` has almost nothing to repair, and criterion 3 as written would be met by the base too. Criterion 3 now works only if the `fix` median is under 4 s **and** the `base` median of this run is above it; expected verdict: not met. What costs time after a failure is the coach's thinking and its repeating the same refused habit (F50).
+- Criteria 1, 2 and 4 and the score rule are unchanged. The judging script was written and dry-run on old traces before any result.
+
+### Run S1, changes before it starts
+
+S1 was approved on 2026-12-30 (seven games, four passes, about 4.8 GPU hours) and refused by the quota. It starts when J1 has finished, as `gga-research-b`, so that one GPU slot stays free. Protocol as written on 2026-12-30, except:
+
+- The agent is today's: `digit_keys` and `ctl_lenient` are on in both arms.
+- The two passes of each arm play seeds 0 and 1, as in J1.
+- The original practice pack is attached. In it A Dark Room's score always reads 0, so that game is judged by its counts only and left out of every score statement.
