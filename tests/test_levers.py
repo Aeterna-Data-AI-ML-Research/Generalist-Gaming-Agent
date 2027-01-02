@@ -582,3 +582,78 @@ def test_jiaweiliu_levers_use_names_the_base_defines():
     assert "_think, self.convo)" in plan and "_CTL_FIRST if CONTROLLER_FIRST" in plan, "both edits sit in _plan_request"
     stop = code[code.index("            self.ctl_note = f'your last controller was dropped: {why}'") - 900:]
     assert "def _ctl_stop(self" in stop[:900] and " el" in stop[:900].split("def _ctl_stop(self")[1].split("):")[0]
+
+
+# ---- ctl_lenient: harmless habits of coach-written controllers (research log F50) ------------------------------
+def _lenient_cell(switch_on):
+    """The built agent cell's controller sandbox: definitions of ctl_compile and what it uses, from the base + lever."""
+    import builtins
+    import math
+    import random
+    import re
+    import types
+    cells = base_cells()
+    levers.apply(cells, ["ctl_lenient"])
+    src = next(s for s in ("".join(c["source"]) for c in cells) if "def ctl_compile(src)" in s)
+    env = {"_builtins": builtins, "_math": math, "math": math, "_random": random, "_re": re, "re": re, "_ast": ast,
+           "_sys": sys, "CTL_LENIENT": switch_on, "CTL_MAX_LINES": 20000, "CTL_SRC_MAX": 3000}
+    want = {"_SAFE_BUILTINS", "_BAD_NAMES", "_BAD_NODES", "_MATH_NAMES", "_IMPORT_OK", "_CTL_FILE", "_make_point", "Blob",
+            "_Budget", "_limited", "_Record", "_record_type", "_axis", "_CtlLenient", "ctl_compile"}
+    for node in ast.parse(src).body:
+        names = {getattr(node, "name", None)} | {t.id for t in getattr(node, "targets", []) if isinstance(t, ast.Name)}
+        if names & want:
+            exec(compile(ast.Module([node], []), "cell", "exec"), env)
+    state = next(n for n in ast.parse(src).body if getattr(n, "name", "") == "CtlState")
+    state.body = [n for n in state.body if getattr(n, "name", "") in ("_xy", "dist", "nearest")]
+    exec(compile(ast.Module([state], []), "cell", "exec"), env)
+    return types.SimpleNamespace(**{k: env[k] for k in ("ctl_compile", "CtlState", "Blob", "_make_point")})
+
+
+_HABITS = {
+    "a record made with type()": "def control(s):\n    p = type('P', (), {'x': 500, 'y': 80, 'hp': 3})()\n"
+                                 "    b = s.nearest([p], 1, 1)\n    return f'hold Mouse {b.x} {b.y} {p.hp}'",
+    "x of a tuple": "def control(s):\n    p = (500, 80)\n    return f'hold Mouse {p.x} {p.y} {3}'",
+    "x of a dict": "def control(s):\n    p = {'x': 500, 'y': 80}\n    return f'hold Mouse {p.x} {p.y} {3}'",
+    "dist with separate coordinates": "def control(s):\n    d = int(s.dist((3, 4), 0, 0) + s.dist(0, 0, (3, 4)) + s.dist(0, 0, 3, 4))\n"
+                                      "    return f'hold Mouse 500 {65 + d} 3'",
+}
+
+
+@needs_base
+@pytest.mark.parametrize("habit", list(_HABITS))
+def test_ctl_lenient_accepts_the_habit_and_the_base_does_not(habit):
+    on, off = _lenient_cell(True), _lenient_cell(False)
+    fn, err = on.ctl_compile(_HABITS[habit])
+    assert err == "" and fn(on.CtlState()) == "hold Mouse 500 80 3"
+    fn, err = off.ctl_compile(_HABITS[habit])
+    if fn is not None:
+        with pytest.raises((AttributeError, TypeError)):
+            fn(off.CtlState())
+    else:
+        assert err == "type is not allowed"
+
+
+@needs_base
+def test_ctl_lenient_keeps_the_sandbox_and_real_errors():
+    on = _lenient_cell(True)
+    for src, why in (("def control(s):\n    return str(type(s))", "type is not allowed"),
+                     ("def control(s):\n    return s._cur", "attribute _cur is not allowed"),
+                     ("def control(s):\n    return (1, 2).__class__.x", "attribute __class__ is not allowed"),
+                     ("def control(s):\n    return eval('1')", "eval is not allowed")):
+        assert on.ctl_compile(src) == (None, why)
+    fn, _ = on.ctl_compile("def control(s):\n    return None .x")
+    with pytest.raises(AttributeError, match="'NoneType' object has no attribute 'x'"):      # the coach still reads this
+        fn(on.CtlState())
+    fn, _ = on.ctl_compile("def control(s):\n    b = Blob(7, 8, 2, 3, 1, 7, 8, 8, 10)\n    b.x += 1\n    return f'{b.x} {b.w} {b.h}'")
+    assert fn(on.CtlState()) == "8 2 3"
+
+
+def test_ctl_lenient_reads_letters_written_together_as_several_keys():
+    import re
+    new = next(new for old, new in levers.LEVERS["ctl_lenient"].edits if old.startswith("                for w in words:"))
+    for on, word, want in ((True, "wd", "w d"), (True, "WS+Mouse", "W S Mouse"), (True, "was", "w a s"), (True, "w+d", "w d"),
+                           (True, "dd", "dd"), (True, "space", "space"), (True, "a", "a"), (False, "wd", "wd")):
+        got = []
+        import textwrap
+        exec(textwrap.dedent(new) + "        got.append(k)\n", {"re": re, "CTL_LENIENT": on, "words": [word], "got": got})
+        assert " ".join(got) == want, word

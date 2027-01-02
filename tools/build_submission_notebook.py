@@ -121,6 +121,10 @@ SURVEY_NOTE = """
 
   `digit_keys` and `fine_drag` come from a survey of every public notebook and forum topic of the competition (2026-12-30). `digit_keys` is a parser fix and is **on**: the base's own command list offers the model the keys `1 2 ...`, but its parser reads `tap 1` as a count without a key and drops the command. In our traced tower-defence plays the coach wrote `tap 1` to `tap 4` 61 times and none was pressed. `fine_drag` is **switched off**: it plays a drag as the harness's own drag tool does (a 100 ms press, then one pointer move a frame of about 20 pixels) where the base makes six jumps; nothing has measured it. Neither has been run on a game yet."""
 
+LENIENT_NOTE = """
+
+  `ctl_lenient` is ours and is **on**. Replaying the 749 controllers the coach wrote in our traced games showed 26 that the engine refused, that crashed, or that silently lost a key for harmless habits, such as `p.x` on an (x, y) tuple or `hold wd` for `hold w+d`. With the lever 10 are left, and no controller that worked before changes a command. That is a repair; its effect on the score is not measured."""
+
 JIAWEI_NOTE = """
 
   `think_tiers`, `controller_first` and `ctl_repair` are **switched off**. They are the three changes that set [jiaweiliu159's build](https://www.kaggle.com/code/jiaweiliu159/gga-0429-p0-s3f) apart from the build goodpjw2008 submitted 25 times: jiaweiliu159 reports five leaderboard reads of 0.385, 0.394, 0.393, 0.366 and 0.395 (mean 0.387), goodpjw2008 a mean of 0.366. That is the only public evidence we found of a build above this agent family's average of about 0.36, and it is not a controlled comparison: another account, other days, five reads. We have run none of the three on a game."""
@@ -508,7 +512,8 @@ def main() -> None:
                   + (SURVEY_NOTE if all(any(lv.name == n for lv in applied)
                                         for n in ("digit_keys", "fine_drag")) else "")
                   + (JIAWEI_NOTE if all(any(lv.name == n for lv in applied)
-                                        for n in ("think_tiers", "controller_first", "ctl_repair")) else ""))
+                                        for n in ("think_tiers", "controller_first", "ctl_repair")) else "")
+                  + (LENIENT_NOTE if any(lv.name == "ctl_lenient" for lv in applied) else ""))
         base_changes = ("It is unchanged except for the levers listed at the top; each changed place is marked "
                         "with a `lever:` comment or the lever's switch.")
     else:

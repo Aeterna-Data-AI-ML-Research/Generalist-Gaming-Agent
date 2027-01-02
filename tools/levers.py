@@ -848,9 +848,95 @@ CTL_REPAIR = Lever(
     ],
 )
 
+# ---- ours: accept four harmless habits of coach-written code (research log F50) --------------------------------
+_CTL_LENIENT_CODE = """
+class _Record(Blob):
+    # what type('P', (), {'x': 5, 'y': 6})() makes: a Blob, so the helpers take it, that also keeps other fields
+    def __init__(self, fields):
+        num = lambda k, d: float(fields[k]) if isinstance(fields.get(k), (int, float)) else d
+        p = _make_point(num('x', 0), num('y', 0), num('w', 1), num('h', 1))
+        for k in Blob.__slots__:
+            setattr(self, k, getattr(p, k))
+        for k, v in fields.items():
+            if not k.startswith('_') and k != 'rgb':
+                setattr(self, k, v)
+
+
+def _record_type(name, bases, fields):
+    return lambda *a, **k: _Record({**fields, **k})
+
+
+def _axis(v, k):
+    # v.x where v is a point written as a tuple or a dict; anything else as usual
+    if isinstance(v, (tuple, list)) and len(v) >= 2:
+        i = 'xywh'.index(k)
+        return v[i] if i < len(v) else 1
+    if isinstance(v, dict) and k in v:
+        return v[k]
+    return getattr(v, k)
+
+
+class _CtlLenient(_ast.NodeTransformer):
+    def visit_Attribute(self, node):
+        self.generic_visit(node)
+        if isinstance(node.ctx, _ast.Load) and node.attr in ('x', 'y', 'w', 'h'):
+            return _ast.copy_location(_ast.Call(_ast.Name('_axis', _ast.Load()), [node.value, _ast.Constant(node.attr)], []), node)
+        return node
+
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, _ast.Name) and node.func.id == 'type' and len(node.args) == 3 and not node.keywords:
+            node.func = _ast.copy_location(_ast.Name('_record_type', _ast.Load()), node.func)
+        return node
+
+
+"""
+
+CTL_LENIENT = Lever(
+    name="ctl_lenient",
+    switch="CTL_LENIENT",
+    who="ours",
+    source=_OURS,
+    summary="Controllers: four harmless habits of the coach's code are accepted instead of refused or silently lost: "
+            "a small record made with `type('P', (), {'x': .., 'y': ..})()`, `p.x` where `p` is an (x, y) tuple or a "
+            "dict, `s.dist(a, x, y)` with separate coordinates, and movement letters written together (`hold wd` is "
+            "`hold w+d`; the base dropped both keys). Found by replaying the controllers in our own traces.",
+    edits=[
+        _switches(
+            "\n# ---- lever: accept harmless habits of coach-written controllers (ours; research log F50) ----------------\n"
+            "CTL_LENIENT = True       # type() records, tuple.x, dist(a, x, y) and 'hold wd' work instead of failing\n"),
+        ("def ctl_compile(src):\n", _CTL_LENIENT_CODE.lstrip("\n") + "def ctl_compile(src):\n"),
+        ("        return None, f'syntax error line {e.lineno}: {e.msg}'\n",
+         "        return None, f'syntax error line {e.lineno}: {e.msg}'\n"
+         "    if CTL_LENIENT:\n"
+         "        tree = _ast.fix_missing_locations(_CtlLenient().visit(tree))\n"),
+        ("'Point': _make_point, 'Blob': Blob})\n",
+         "'Point': _make_point, 'Blob': Blob})\n"
+         "    if CTL_LENIENT:\n"
+         "        g.update({'_axis': _axis, '_record_type': _record_type})\n"),
+        ("    def dist(self, a, b):\n",
+         "    def dist(self, a, b, *more):\n"
+         "        if more:\n"
+         "            if not CTL_LENIENT or len(more) > 2:\n"
+         "                raise TypeError('s.dist(a, b) takes two points')\n"
+         "            if len(more) == 2:\n"
+         "                a, b = (a, b), more                    # dist(x1, y1, x2, y2)\n"
+         "            elif isinstance(a, (int, float)):\n"
+         "                a, b = (a, b), more[0]                 # dist(x, y, blob)\n"
+         "            else:\n"
+         "                b = (b, more[0])                       # dist(blob, x, y)\n"),
+        ("                for w in words:\n                    for k in w.split('+'):\n",
+         "                for w in words:\n"
+         "                    if CTL_LENIENT:                    # 'wd' is w+d: two to four different movement letters\n"
+         "                        w = '+'.join('+'.join(q) if re.fullmatch(r'(?i)[wasd]{2,4}', q)\n"
+         "                                     and len(set(q.lower())) == len(q) else q for q in w.split('+'))\n"
+         "                    for k in w.split('+'):\n"),
+    ],
+)
+
 LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_POINTS, CTL_RESUME, CODE_UNLABELLED,
                                           KEEP_BEST, ECHO_BREAK, PROBE_GUARD, TURN_PACE, DIGIT_KEYS, FINE_DRAG,
-                                          THINK_TIERS, CONTROLLER_FIRST, CTL_REPAIR)}
+                                          THINK_TIERS, CONTROLLER_FIRST, CTL_REPAIR, CTL_LENIENT)}
 # What the submission notebook is built with. code_unlabelled joined on 2026-12-29 after its check on Kaggle (research
 # log F23). ctl_resume is ported but untested where it could act (F21, F22): build it with --levers.
 # keep_best (ours, 2026-12-29) is built in but switched off: nothing has measured it yet. With its switch off
@@ -863,9 +949,11 @@ LEVERS = {lever.name: lever for lever in (QUIET_TAIL, COVER, MOTION_CUES, DICT_P
 # think_tiers, controller_first and ctl_repair (2026-12-30, research log F46) are the three changes that set
 # jiaweiliu159's build apart from the one goodpjw2008 read 25 times. Built in switched off: the evidence is five
 # leaderboard reads on another account, with no control on the same days, and we have run none of them on a game.
+# ctl_lenient (ours, 2027-01-02, research log F50) is a repair like digit_keys and is switched on: a replay of the 749
+# controllers in our traces shows what it accepts and that it changes no command of a controller that worked.
 DEFAULT = ["quiet_tail", "cover", "motion_cues", "dict_points", "code_unlabelled", "keep_best",
            "echo_break", "probe_guard", "turn_pace", "digit_keys", "fine_drag",
-           "think_tiers", "controller_first", "ctl_repair"]
+           "think_tiers", "controller_first", "ctl_repair", "ctl_lenient"]
 # levers of DEFAULT whose switch is False in the built notebook
 BUILT_OFF = ["keep_best", "echo_break", "probe_guard", "turn_pace", "fine_drag",
              "think_tiers", "controller_first", "ctl_repair"]

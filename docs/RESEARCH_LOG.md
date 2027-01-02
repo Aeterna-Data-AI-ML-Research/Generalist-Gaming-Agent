@@ -767,3 +767,16 @@ The owner approved this one run on 2026-12-30 for the day the GPU quota returns:
 - **Change:** version 7 attaches the original, `teddybrown414/gga-practice-pack`, which is still public. Games, arms, order, seeds and rules are unchanged.
 - **What the swap affects:** of the six games used here the corrected copy had changed two. Canvas TD only lost an analytics script. In Bounce Back a click exactly on the player freezes the game for good in the original. Both arms are exposed to that, so the five-game mean is also reported without Bounce Back, and "a measured increase" must hold both with and without it.
 - **Scores are compared only inside this run**, not with P1 and K1. The count baselines above came from the corrected copy.
+
+## Day 6, second part (2027-01-02): controllers our engine refuses or misreads
+
+While run J1 plays, the open defect reports were checked against our own 46 traced plays (runs P1 and K1).
+
+- **F50. Most of the controllers the engine refuses fail for harmless habits of the coach's code, and the coach repeats the habit.** All 749 distinct controllers in the traces were replayed on synthetic frames by the built notebook's own code (`tools/replay_controllers.py`): 26 are refused, crash, or lose a key.
+  - `type('P', (), {'x': 5, 'y': 6})()` as a small record: refused as "type is not allowed". In one Radius Raid play this happened seven times in a row, from 92 s to 172 s.
+  - `p.x` where `p = (500, 500)`: "'tuple' object has no attribute 'x'". In one Bounce Back play this refused six controllers in a row, from 66 s to 237 s. That play scored 0; the other four scored 0.25. One play is not proof that the refusals were the cause.
+  - `s.dist(f, x, y)` with separate coordinates: refused once.
+  - **`hold wd+Mouse 500 300` loses both movement keys without any message**, so the player stands still on every diagonal. Six controllers; the Bounce Back play that scored 0 was one of the plays with it.
+- **Lever `ctl_lenient`** (ours, **on**) accepts all four. With it, 10 of the 749 still have a problem: four were only cut short by our trace, five are real mistakes in the coach's code, and one writes a number where a key belongs. **None of the 723 controllers that had no problem changed a single command**, and a call costs the same 2.8 ms. The sandbox still refuses everything else it refused.
+- **What this does not show:** a score gain. The refusals happened in 5 of 46 plays, far too few for a run of affordable size to show in a mean.
+- **Not a defect here:** the harness refused none of our actions in 46 plays, so the "history of commands that never ran" report does not apply to what we have traced.
